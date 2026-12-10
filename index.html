@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>serPALL</title>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('serp_form');
+        var saved = raw ? JSON.parse(raw) : null;
+        var theme = (saved && saved.theme) || 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = theme === 'dark' || (theme === 'system' && prefersDark);
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        document.documentElement.dataset.themePref = theme;
+      } catch (e) {
+        var darkFallback = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = darkFallback ? 'dark' : 'light';
+        document.documentElement.dataset.themePref = 'system';
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', '"Helvetica Neue"', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F5F5F5;
+      --rule: #D4D4D4;
+      --rule-strong: #000000;
+      --text: #000000;
+      --text-2: #6B6B6B;
+      --top: #007A4D;
+      --mid: #B45309;
+      --low: #8A8A8A;
+      --miss: #C8102E;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #000000;
+      --surface: #141414;
+      --rule: #2E2E2E;
+      --rule-strong: #FFFFFF;
+      --text: #FFFFFF;
+      --text-2: #A3A3A3;
+      --top: #2FCB8A;
+      --mid: #F59E0B;
+      --low: #8A8A8A;
+      --miss: #FF5A6E;
+    }
+
+    html, body {
+      font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: clip;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ctrl {
+      border-radius: 2px;
+      border: 1px solid var(--rule-strong);
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    .ctrl:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .ctrl:focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    input[type="checkbox"]:focus-visible,
+    [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background-color: var(--text);
+      color: var(--bg);
+      border: 1px solid var(--text);
+      border-radius: 2px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--rule-strong);
+      border-radius: 2px;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--surface);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background-color: var(--bg);
+      color: var(--miss);
+      border: 1px solid var(--miss);
+      border-radius: 2px;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--surface);
+    }
+
+    .btn-danger-solid {
+      background-color: var(--miss);
+      color: var(--bg);
+      border: 1px solid var(--miss);
+      border-radius: 2px;
+    }
+
+    .btn-danger-solid:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    .table-row-hover:hover {
+      background-color: var(--surface);
+    }
+
+    .dist-seg-rect {
+      transition: width 200ms ease, x 200ms ease, opacity 200ms ease;
+    }
+
+    .progress-fill {
+      transition: width 180ms ease;
+    }
+
+    .popover-shadow {
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    }
+
+    .modal-backdrop {
+      background-color: color-mix(in srgb, var(--text) 60%, transparent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased text-[14px] leading-[1.5]">
+  <!-- Top Bar (56px, 2px strong bottom rule) -->
+  <header class="sticky top-0 z-30 bg-[var(--bg)] border-b-2 border-[var(--rule-strong)]">
+    <div class="max-w-[1440px] mx-auto px-4 lg:px-8 min-h-[56px] py-2 flex items-center justify-between gap-4">
+      <div class="flex items-baseline gap-4 min-w-0">
+        <h1 class="text-[20px] font-bold tracking-normal text-[var(--text)] shrink-0">serPALL</h1>
+        <span class="hidden md:inline text-[12px] font-medium text-[var(--text-2)] truncate">
+          Pantau peringkat Google per keyword.
+        </span>
+        <span
+          id="demoModeBadge"
+          class="hidden shrink-0 inline-flex items-center gap-2 px-2 py-0.5 border border-[var(--rule-strong)] bg-[var(--surface)] text-[12px] font-medium text-[var(--text)]"
+        >
+          <span class="inline-block w-2 h-2 bg-[var(--mid)]" aria-hidden="true"></span>
+          <span>Data simulasi</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden sm:inline-flex items-center gap-1 px-2 min-h-[40px] border border-[var(--rule)] text-[12px] font-medium text-[var(--text-2)] tabular-nums">
+          <span>Maksimal</span>
+          <span id="headerCreditValue" class="font-semibold text-[var(--text)]">0</span>
+          <span>kredit</span>
+        </div>
+        <button
+          id="toggleSidebarBtn"
+          type="button"
+          class="inline-flex items-center px-4 min-h-[40px] text-[14px] font-medium btn-secondary"
+          aria-controls="controlSidebar"
+          aria-expanded="true"
+        >
+          Pengaturan
+        </button>
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="inline-flex items-center gap-2 px-4 min-h-[40px] text-[14px] font-medium btn-secondary"
+          aria-label="Ubah tema tampilan"
+        >
+          <span id="themeIcon" aria-hidden="true" class="inline-flex items-center"></span>
+          <span id="themeLabel" class="hidden sm:inline">Sistem</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Alerts (Storage / Fatal API Error) -->
+  <div id="globalAlertWrap" class="hidden max-w-[1440px] mx-auto px-4 lg:px-8 pt-4 space-y-2" aria-live="polite"></div>
+
+  <!-- Main Workspace -->
+  <div class="max-w-[1440px] mx-auto px-4 lg:px-8 py-6">
+    <div class="flex flex-col lg:flex-row lg:items-start gap-6">
+      <!-- Left Collapsible Sticky Sidebar (320px on desktop) -->
+      <aside
+        id="controlSidebar"
+        class="w-full lg:w-[320px] shrink-0 bg-[var(--surface)] border border-[var(--rule)] border-t-2 border-t-[var(--rule-strong)] lg:sticky lg:top-[80px]"
+      >
+        <!-- Form Section -->
+        <section class="p-4 space-y-4 border-b border-[var(--rule)]" aria-labelledby="formHeading">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--rule)]">
+            <h2 id="formHeading" class="text-[20px] font-semibold">Parameter cek</h2>
+            <button
+              id="collapseSidebarBtn"
+              type="button"
+              class="inline-flex items-center px-2 min-h-[40px] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text)] underline"
+              aria-controls="controlSidebar"
+            >
+              Lipat
+            </button>
+          </div>
+
+          <form id="checkForm" class="space-y-4" novalidate>
+            <!-- Provider -->
+            <div>
+              <label for="providerSelect" class="block text-[12px] font-medium text-[var(--text-2)] mb-2">Provider API</label>
+              <select id="providerSelect" class="w-full h-[40px] px-2 text-[14px] ctrl">
+                <option value="serper">Serper.dev</option>
+                <option value="serpapi">SerpApi</option>
+                <option value="demo">Mode Demo</option>
+              </select>
+            </div>
+
+            <!-- API Key & Proxy Toggle (hidden in Mode Demo) -->
+            <div id="apiKeyGroup" class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="apiKeyInput" class="text-[12px] font-medium text-[var(--text-2)]">API Key</label>
+                <button
+                  id="toggleApiKeyVisBtn"
+                  type="button"
+                  class="text-[12px] font-medium text-[var(--text)] underline px-1 min-h-[40px] inline-flex items-center"
+                >
+                  Tampilkan
+                </button>
+              </div>
+              <input
+                id="apiKeyInput"
+                type="password"
+                autocomplete="off"
+                placeholder="Masukkan API key..."
+                class="w-full h-[40px] px-2 text-[14px] ctrl"
+              />
+              <p id="apiKeyErrorMsg" class="hidden text-[12px] font-medium text-[var(--miss)]" role="alert"></p>
+              <p id="apiKeyHint" class="text-[12px] text-[var(--text-2)]">
+                Disimpan lokal di browser Anda.
+              </p>
+
+              <!-- Proxy Toggle -->
+              <div id="proxyToggleRow" class="pt-2 border-t border-[var(--rule)] space-y-1">
+                <label for="useProxyToggle" class="flex items-center justify-between gap-2 min-h-[40px] cursor-pointer">
+                  <span class="text-[14px] font-medium text-[var(--text)]">Lewat proxy</span>
+                  <input
+                    id="useProxyToggle"
+                    type="checkbox"
+                    class="w-4 h-4 accent-[var(--text)] cursor-pointer"
+                  />
+                </label>
+                <p id="proxyStatusNote" class="text-[12px] text-[var(--text-2)]"></p>
+              </div>
+
+              <div id="serpapiCorsNote" class="hidden p-2 border border-[var(--mid)] bg-[var(--bg)] text-[12px] text-[var(--text)]">
+                SerpApi umumnya diblokir CORS jika dipanggil langsung dari browser. Gunakan toggle Lewat proxy saat di-deploy ke Vercel.
+              </div>
+            </div>
+
+            <!-- Region -->
+            <div>
+              <label for="regionSelect" class="block text-[12px] font-medium text-[var(--text-2)] mb-2">Region Google</label>
+              <select id="regionSelect" class="w-full h-[40px] px-2 text-[14px] ctrl">
+                <option value="id|id">Indonesia (gl=id, hl=id)</option>
+                <option value="us|en">Amerika Serikat (gl=us, hl=en)</option>
+                <option value="my|ms">Malaysia (gl=my, hl=ms)</option>
+                <option value="sg|en">Singapura (gl=sg, hl=en)</option>
+              </select>
+            </div>
+
+            <!-- Domain -->
+            <div>
+              <label for="domainInput" class="block text-[12px] font-medium text-[var(--text-2)] mb-2">Target domain</label>
+              <input
+                id="domainInput"
+                type="text"
+                placeholder="https://www.contoh.com/artikel/"
+                class="w-full h-[40px] px-2 text-[14px] ctrl"
+              />
+              <p id="domainPreview" class="mt-2 text-[12px] text-[var(--text-2)] truncate">
+                Contoh: https://www.contoh.com/artikel/ menjadi contoh.com
+              </p>
+              <p id="domainErrorMsg" class="hidden mt-1 text-[12px] font-medium text-[var(--miss)]" role="alert"></p>
+            </div>
+
+            <!-- Depth -->
+            <div>
+              <label for="depthSelect" class="block text-[12px] font-medium text-[var(--text-2)] mb-2">Kedalaman</label>
+              <select id="depthSelect" class="w-full h-[40px] px-2 text-[14px] ctrl">
+                <option value="10">Top 10 (maks 1 halaman / keyword)</option>
+                <option value="30">Top 30 (maks 3 halaman / keyword)</option>
+                <option value="50">Top 50 (maks 5 halaman / keyword)</option>
+                <option value="100" selected>Top 100 (maks 10 halaman / keyword)</option>
+              </select>
+            </div>
+
+            <!-- Keywords -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <label for="keywordsInput" class="text-[12px] font-medium text-[var(--text-2)]">Daftar keyword (1 per baris)</label>
+                <span id="keywordCounter" class="text-[12px] font-medium text-[var(--text-2)] tabular-nums">
+                  0 / 300
+                </span>
+              </div>
+              <textarea
+                id="keywordsInput"
+                rows="6"
+                placeholder="sepatu lari pria&#10;toko sepatu jakarta&#10;jual sepatu futsal"
+                class="w-full p-2 text-[14px] leading-[1.5] ctrl resize-y min-h-[120px]"
+              ></textarea>
+              <p id="keywordMetaInfo" class="mt-2 text-[12px] text-[var(--text-2)]">
+                Baris kosong dan duplikat dihapus otomatis.
+              </p>
+              <p id="keywordErrorMsg" class="hidden mt-2 text-[12px] font-medium text-[var(--miss)]" role="alert"></p>
+            </div>
+
+            <!-- Credit Estimate -->
+            <div class="p-2 border border-[var(--rule)] bg-[var(--bg)] space-y-1">
+              <div class="flex items-center justify-between text-[14px]">
+                <span class="text-[var(--text-2)]">Estimasi kredit</span>
+                <span id="creditEstimateText" class="font-semibold tabular-nums text-right">Maksimal 0 kredit</span>
+              </div>
+              <p id="creditWarningText" class="hidden text-[12px] font-medium text-[var(--mid)]">
+                Estimasi di atas 1.000 kredit. Konfirmasi akan diminta sebelum memulai.
+              </p>
+            </div>
+
+            <!-- Form Validation Error -->
+            <p id="formErrorMsg" class="hidden text-[12px] font-medium text-[var(--miss)]" role="alert"></p>
+
+            <!-- Primary / Cancel Action -->
+            <div class="flex items-center gap-2">
+              <button
+                id="startCheckBtn"
+                type="submit"
+                class="flex-1 min-h-[40px] px-4 text-[14px] font-medium btn-primary"
+              >
+                Cek peringkat
+              </button>
+              <button
+                id="cancelCheckBtn"
+                type="button"
+                class="hidden flex-1 min-h-[40px] px-4 text-[14px] font-medium btn-danger"
+              >
+                Batalkan
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- History Panel -->
+        <section class="p-4 space-y-4" aria-labelledby="historyHeading">
+          <div class="flex items-start justify-between gap-2 pb-2 border-b border-[var(--rule)]">
+            <div class="min-w-0">
+              <h2 id="historyHeading" class="text-[20px] font-semibold">Riwayat run</h2>
+              <p id="historyScopeLabel" class="text-[12px] text-[var(--text-2)] truncate">Maksimal 30 run per domain + region</p>
+            </div>
+            <button
+              id="clearHistoryBtn"
+              type="button"
+              class="hidden shrink-0 text-[12px] font-medium text-[var(--miss)] underline px-1 min-h-[40px] inline-flex items-center"
+            >
+              Hapus semua riwayat
+            </button>
+          </div>
+          <div id="historyList" class="space-y-2 max-h-[320px] overflow-y-auto">
+            <p class="text-[14px] text-[var(--text-2)]">Belum ada riwayat tersimpan.</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Main Content -->
+      <main class="flex-1 min-w-0 space-y-6">
+        <!-- Empty State (left-aligned Swiss typography) -->
+        <section id="emptyState" class="border-t-2 border-[var(--rule-strong)] border-b border-[var(--rule)] py-8 space-y-4">
+          <div class="max-w-[72ch] space-y-2">
+            <h2 class="text-[20px] font-semibold">Pantau posisi website Anda di Google</h2>
+            <p class="text-[14px] text-[var(--text-2)]">
+              Isi domain dan keyword, lalu klik Cek peringkat. Anda juga dapat menjalankan Mode Demo dengan data simulasi konsisten tanpa API key.
+            </p>
+          </div>
+          <div>
+            <button id="tryDemoBtn" type="button" class="min-h-[40px] px-4 text-[14px] font-medium btn-primary">
+              Coba Mode Demo
+            </button>
+          </div>
+        </section>
+
+        <!-- Active Dashboard -->
+        <div id="dashboardContent" class="hidden space-y-6">
+          <!-- Run Context & Recovery Actions -->
+          <section class="pb-4 border-b border-[var(--rule)] flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+              <span id="runDomainLabel" class="text-[20px] font-semibold truncate"></span>
+              <span id="runRegionBadge" class="text-[12px] font-medium text-[var(--text-2)] tabular-nums"></span>
+              <span id="runStatusBadge" class="inline-flex items-center gap-2 text-[12px] font-medium"></span>
+              <span id="runTimestampLabel" class="text-[12px] text-[var(--text-2)] tabular-nums"></span>
+            </div>
+            <div id="runRecoveryActions" class="flex flex-wrap items-center gap-2">
+              <button
+                id="resumeRunBtn"
+                type="button"
+                class="hidden min-h-[40px] px-4 text-[14px] font-medium btn-primary"
+              >
+                Lanjutkan keyword yang belum dicek
+              </button>
+              <button
+                id="retryFailedBtn"
+                type="button"
+                class="hidden min-h-[40px] px-4 text-[14px] font-medium btn-secondary"
+              >
+                Ulangi yang gagal
+              </button>
+            </div>
+          </section>
+
+          <!-- Progress Strip (visible during run) -->
+          <section id="progressSection" class="hidden pb-4 border-b border-[var(--rule)] space-y-2" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[14px]">
+              <span id="progressStatusText" class="font-medium truncate">Memulai pengecekan...</span>
+              <span id="progressEtaText" class="text-[var(--text-2)] tabular-nums text-right">Menghitung sisa waktu...</span>
+            </div>
+            <div class="w-full h-1 bg-[var(--rule)] overflow-hidden">
+              <div id="progressBarFill" class="h-full bg-[var(--text)] progress-fill" style="width: 0%"></div>
+            </div>
+          </section>
+
+          <!-- Stats Strip: 1 row, 6 numbers, 1px vertical hairlines, no cards -->
+          <section
+            id="statsStrip"
+            aria-label="Ringkasan statistik peringkat"
+            class="border-t-2 border-[var(--rule-strong)] border-b border-[var(--rule)] bg-[var(--rule)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px"
+          >
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Rata-rata peringkat</div>
+              <div id="statAvgRank" class="mt-2 text-[56px] leading-none font-semibold tabular-nums text-right">—</div>
+              <div id="statAvgDelta" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">—</div>
+            </div>
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Top 3</div>
+              <div id="statTop3" class="mt-2 text-[32px] leading-none font-semibold tabular-nums text-right">0</div>
+              <div id="statTop3Delta" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">—</div>
+            </div>
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Top 10</div>
+              <div class="mt-2 flex items-baseline justify-end gap-2">
+                <span id="statTop10" class="text-[32px] leading-none font-semibold tabular-nums">0</span>
+                <span id="statTop10Pct" class="text-[14px] text-[var(--text-2)] tabular-nums">0%</span>
+              </div>
+              <div id="statTop10Delta" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">—</div>
+            </div>
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Top 30</div>
+              <div id="statTop30" class="mt-2 text-[32px] leading-none font-semibold tabular-nums text-right">0</div>
+              <div id="statTop30Delta" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">—</div>
+            </div>
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Tidak ditemukan</div>
+              <div id="statNotFound" class="mt-2 text-[32px] leading-none font-semibold tabular-nums text-right">0</div>
+              <div id="statNotFoundDelta" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">—</div>
+            </div>
+            <div class="bg-[var(--bg)] p-4 flex flex-col justify-between">
+              <div class="text-[12px] font-medium text-[var(--text-2)]">Naik / turun</div>
+              <div id="statMovers" class="mt-2 text-[32px] leading-none font-semibold tabular-nums text-right">—</div>
+              <div id="statMoversSub" class="mt-2 text-[14px] tabular-nums text-right text-[var(--text-2)]">vs. pembanding</div>
+            </div>
+          </section>
+
+          <!-- Primary Focal Element: Sebaran Peringkat -->
+          <section class="border-t-2 border-[var(--rule-strong)] pt-4 space-y-4" aria-labelledby="distHeading">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="flex flex-wrap items-baseline gap-4">
+                <h2 id="distHeading" class="text-[20px] font-semibold">Sebaran peringkat</h2>
+                <span class="text-[12px] font-medium text-[var(--text-2)]">Klik segmen untuk memfilter tabel</span>
+              </div>
+              <span id="distActiveFilterLabel" class="hidden text-[12px] font-medium text-[var(--text)]"></span>
+            </div>
+
+            <div class="relative">
+              <div id="distributionSvgWrap" class="w-full"></div>
+              <div id="distributionLabels" class="relative h-[40px] mt-2"></div>
+              <div
+                id="distributionTooltip"
+                role="status"
+                class="hidden absolute z-20 -top-10 left-0 px-2 py-1 border border-[var(--rule-strong)] bg-[var(--bg)] text-[var(--text)] text-[12px] font-medium popover-shadow pointer-events-none whitespace-nowrap tabular-nums"
+              ></div>
+            </div>
+          </section>
+
+          <!-- Toolbar: Search | Filters | Compare | Export -->
+          <section class="pt-4 border-t border-[var(--rule)] flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              <div class="w-full sm:w-[220px]">
+                <label for="searchInput" class="sr-only">Cari keyword</label>
+                <input
+                  id="searchInput"
+                  type="search"
+                  placeholder="Cari keyword..."
+                  class="w-full h-[40px] px-2 text-[14px] ctrl"
+                />
+              </div>
+
+              <div class="w-[calc(50%-4px)] sm:w-auto">
+                <label for="rankFilterSelect" class="sr-only">Filter rentang peringkat</label>
+                <select id="rankFilterSelect" class="w-full sm:w-auto h-[40px] px-2 text-[14px] ctrl">
+                  <option value="all">Semua peringkat</option>
+                  <option value="top3">Top 3 (1–3)</option>
+                  <option value="4-10">Posisi 4–10</option>
+                  <option value="top10">Top 10 (1–10)</option>
+                  <option value="11-30">Posisi 11–30</option>
+                  <option value="31-100">Posisi 31–100</option>
+                  <option value="not_found">Tidak ditemukan</option>
+                  <option value="error">Gagal dicek</option>
+                </select>
+              </div>
+
+              <div class="w-[calc(50%-4px)] sm:w-auto">
+                <label for="changeFilterSelect" class="sr-only">Filter perubahan</label>
+                <select id="changeFilterSelect" class="w-full sm:w-auto h-[40px] px-2 text-[14px] ctrl">
+                  <option value="all">Semua perubahan</option>
+                  <option value="up">Naik</option>
+                  <option value="down">Turun</option>
+                  <option value="new">Baru</option>
+                  <option value="lost">Hilang</option>
+                </select>
+              </div>
+
+              <div class="w-full sm:w-auto">
+                <label for="compareSelect" class="sr-only">Bandingkan dengan</label>
+                <select id="compareSelect" class="w-full sm:w-auto sm:max-w-[240px] h-[40px] px-2 text-[14px] ctrl">
+                  <option value="">Tanpa pembanding</option>
+                </select>
+              </div>
+
+              <button
+                id="resetFilterBtn"
+                type="button"
+                class="hidden min-h-[40px] px-4 text-[14px] font-medium btn-secondary"
+              >
+                Reset filter
+              </button>
+            </div>
+
+            <div class="flex items-center shrink-0 w-full sm:w-auto justify-end">
+              <button
+                id="exportCsvBtn"
+                type="button"
+                class="w-full sm:w-auto min-h-[40px] px-4 text-[14px] font-medium btn-secondary"
+              >
+                Ekspor CSV
+              </button>
+            </div>
+          </section>
+
+          <!-- Results Table + Pagination -->
+          <section class="border-t-2 border-[var(--rule-strong)]">
+            <div class="py-2 border-b border-[var(--rule)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span id="tableSummaryText" class="text-[var(--text-2)] font-medium tabular-nums">Menampilkan 0 dari 0 keyword</span>
+              <div class="flex items-center gap-2">
+                <label for="pageSizeSelect" class="text-[var(--text-2)] font-medium">Baris per halaman</label>
+                <select id="pageSizeSelect" class="h-[40px] px-2 text-[14px] ctrl tabular-nums">
+                  <option value="25">25</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-[640px] overflow-y-auto border-b border-[var(--rule)]">
+              <table class="w-full min-w-[780px] border-collapse text-[14px]">
+                <thead class="sticky top-0 z-10 bg-[var(--surface)] border-b-2 border-[var(--rule-strong)] text-[12px] font-semibold">
+                  <tr>
+                    <th scope="col" aria-sort="none" class="text-left px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="keyword" class="sort-btn inline-flex items-center gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Keyword</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-right px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="rank" class="sort-btn inline-flex items-center justify-end gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Posisi</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-right px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="change" class="sort-btn inline-flex items-center justify-end gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Perubahan</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-center px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="trend" class="sort-btn inline-flex items-center justify-center gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Tren</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-right px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="page" class="sort-btn inline-flex items-center justify-end gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Halaman</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-left px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="url" class="sort-btn inline-flex items-center gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>URL terdeteksi</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" aria-sort="none" class="text-left px-2 py-2 whitespace-nowrap">
+                      <button type="button" data-sort="top1" class="sort-btn inline-flex items-center gap-1 min-h-[40px] px-2 text-[var(--text)]">
+                        <span>Kompetitor #1</span>
+                        <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="resultsTableBody" class="divide-y divide-[var(--rule)]"></tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div class="py-2 flex flex-wrap items-center justify-between gap-2 text-[14px]">
+              <span id="paginationInfo" class="text-[12px] font-medium text-[var(--text-2)] tabular-nums">Halaman 1 dari 1</span>
+              <div class="flex items-center gap-2">
+                <button id="prevPageBtn" type="button" class="min-h-[40px] px-4 text-[14px] font-medium btn-secondary">
+                  Sebelumnya
+                </button>
+                <button id="nextPageBtn" type="button" class="min-h-[40px] px-4 text-[14px] font-medium btn-secondary">
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog -->
+  <div
+    id="confirmModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmModalTitle"
+    aria-describedby="confirmModalDesc"
+  >
+    <div class="w-full max-w-[440px] bg-[var(--bg)] border-2 border-[var(--rule-strong)] p-6 space-y-4">
+      <div class="space-y-2">
+        <h3 id="confirmModalTitle" class="text-[20px] font-semibold">Konfirmasi</h3>
+        <p id="confirmModalDesc" class="text-[14px] text-[var(--text-2)] max-w-[70ch]"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="confirmCancelBtn" type="button" class="min-h-[40px] px-4 text-[14px] font-medium btn-secondary">
+          Batal
+        </button>
+        <button id="confirmAcceptBtn" type="button" class="min-h-[40px] px-4 text-[14px] font-medium btn-primary">
+          Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
