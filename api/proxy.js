@@ -1,6 +1,15 @@
 const ALLOWED = {
   serper: 'https://google.serper.dev/search',
-  serpapi: 'https://serpapi.com/search.json'
+  serpapi: 'https://serpapi.com/search.json',
+  searchapi: 'https://www.searchapi.io/api/v1/search',
+  scrapingdog: 'https://api.scrapingdog.com/google/'
+};
+
+const PARAMS = {
+  serper: ['q', 'gl', 'hl', 'num', 'page'],
+  serpapi: ['engine', 'q', 'gl', 'hl', 'num', 'start'],
+  searchapi: ['engine', 'q', 'gl', 'hl', 'page'],
+  scrapingdog: ['query', 'country', 'language', 'page']
 };
 
 export default async function handler(req, res) {
@@ -22,7 +31,12 @@ export default async function handler(req, res) {
 
   const { provider, apiKey, params } = body || {};
   const base = ALLOWED[provider];
-  if (!base || typeof apiKey !== 'string' || !apiKey.trim() || !params || typeof params !== 'object') {
+  if (!base || typeof apiKey !== 'string' || !apiKey.trim() || !params || typeof params !== 'object' || Array.isArray(params)) {
+    return res.status(400).json({ error: 'Permintaan tidak valid' });
+  }
+  const safeParams = Object.fromEntries(PARAMS[provider].filter((key) => params[key] !== undefined).map((key) => [key, params[key]]));
+  if (provider === 'searchapi' || provider === 'serpapi') safeParams.engine = 'google';
+  if ((provider === 'searchapi' || provider === 'serper') && typeof safeParams.q !== 'string' || provider === 'scrapingdog' && typeof safeParams.query !== 'string') {
     return res.status(400).json({ error: 'Permintaan tidak valid' });
   }
 
@@ -35,14 +49,16 @@ export default async function handler(req, res) {
           'X-API-KEY': apiKey.trim(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(params)
+        body: JSON.stringify(safeParams)
       });
-    } else {
+    } else if (provider === 'serpapi') {
       const qs = new URLSearchParams({
-        engine: 'google',
-        ...params,
+        ...safeParams,
         api_key: apiKey.trim()
       });
+      upstream = await fetch(`${base}?${qs.toString()}`);
+    } else {
+      const qs = new URLSearchParams({ ...safeParams, api_key: apiKey.trim() });
       upstream = await fetch(`${base}?${qs.toString()}`);
     }
 

@@ -15,7 +15,7 @@
 - [ ] Batalkan di tengah jalan menyimpan run berstatus "Sebagian".
 - [ ] "Lanjutkan" memproses hanya keyword yang belum dicek.
 - [ ] "Ulangi yang gagal" memproses hanya keyword yang error.
-- [ ] Error 401/403 menghentikan batch; error jaringan pada satu keyword tidak.
+- [ ] Error 401/402/403 menghentikan batch tanpa fallback; error jaringan pada satu keyword tidak.
 - [ ] Tabel dengan 300 baris tetap responsif (paginasi bekerja).
 
 ## Statistik, riwayat, perbandingan
@@ -57,3 +57,9 @@
 - [ ] Tidak ada error di console pada Mode Demo.
 - [ ] Aplikasi tetap berjalan jika localStorage tidak tersedia.
 - [ ] README menjelaskan cara mendapat API key Serper.dev, cara menjalankan lokal, dan catatan CORS SerpApi.
+- [ ] Provider SearchApi dan Scrapingdog meneruskan query, locale, halaman, key; hasil organik konsisten.
+- [ ] Key terpisah per provider; migrasi mempertahankan key lama dan riwayat run.
+- [ ] Fallback aktif mencoba provider berkey saat provider sebelumnya gagal; atribusi tampil di tabel/riwayat.
+- [ ] Refresh manual membuat run baru dari keyword run aktif; auto-refresh tidak tersedia.
+- [ ] `node tests/provider-fallback.js` membuktikan fallback kuota memakai fetch tiruan tanpa menghabiskan kredit.
+- [ ] Sumber provider tampil di kolom tersendiri; ekspor CSV lama tetap tujuh kolom.

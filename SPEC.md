@@ -8,8 +8,9 @@ Bahasa antarmuka: Indonesia, sentence case, tombol berupa kata kerja jelas ("Cek
 ## 2. Form input
 | Input | Aturan |
 |---|---|
-| API Provider | `Serper.dev` (default), `SerpApi`, `Mode Demo`. Di mode demo, sembunyikan API key dan tampilkan label "Data simulasi" di bar atas |
-| API Key | Input password, disimpan di localStorage. Untuk SerpApi tampilkan catatan CORS |
+| API Provider | `Serper.dev` (default), `SerpApi`, `SearchApi`, `Scrapingdog`, `Mode Demo`. Di mode demo, sembunyikan API key dan tampilkan label "Data simulasi" di bar atas |
+| API Key | Input password, disimpan terpisah per provider di localStorage. Tampilkan catatan CORS untuk provider yang butuh proxy |
+| Fallback provider | Toggle opsional; bila aktif, coba key provider lain berurutan setelah error jaringan, HTTP, kuota, atau auth. Tampilkan sumber efektif per keyword |
 | Region | Indonesia `gl=id,hl=id` (default); AS `us,en`; Malaysia `my,ms`; Singapura `sg,en` |
 | Target Domain | Normalisasi otomatis: hapus protokol, `www.`, path, query, port; huruf kecil. Tampilkan hasil normalisasi saat mengetik |
 | Keyword | Textarea, satu per baris. Hapus baris kosong dan duplikat. **Maksimal 300**; jika lebih, tampilkan pesan dan nonaktifkan tombol cek |
@@ -17,6 +18,7 @@ Bahasa antarmuka: Indonesia, sentence case, tombol berupa kata kerja jelas ("Cek
 | Estimasi kredit | Teks "Maksimal X kredit" = jumlah keyword x jumlah halaman. Beri peringatan bila estimasi tinggi (lihat bagian 3) |
 | Lewat proxy (toggle) | Muncul hanya jika `/api/proxy` tersedia (di Vercel). Wajib untuk SerpApi; opsional untuk Serper.dev jika terblokir CORS. Di server statis lokal, toggle nonaktif dengan keterangan |
 | Aksi | "Cek peringkat" (utama), "Batalkan" saat berjalan |
+| Refresh | Tombol manual menjalankan ulang keyword pada run aktif sebagai run baru. Refresh otomatis tidak disediakan |
 
 ## 3. Skala 300 keyword
 - Estimasi kredit maksimal selalu tampil. Jika estimasi di atas 1.000 kredit, tampilkan peringatan dan minta konfirmasi sebelum mulai (dialog buatan sendiri, bukan `confirm()`).
@@ -25,6 +27,7 @@ Bahasa antarmuka: Indonesia, sentence case, tombol berupa kata kerja jelas ("Cek
 - **Lanjutkan**: tombol "Lanjutkan keyword yang belum dicek" untuk run sebagian.
 - **Percobaan ulang**: keyword yang error dapat diulang lewat tombol "Ulangi yang gagal".
 - Hentikan seluruh proses secara otomatis hanya pada error fatal (API key tidak valid atau kredit habis). Error lain hanya menandai baris keyword terkait.
+- Fallback aktif mencoba provider berikutnya untuk error jaringan, HTTP, kuota, atau key; berhenti pada respons valid pertama (termasuk keyword tidak ditemukan) atau setelah key tersedia habis. Tanpa fallback, aturan error fatal tetap berlaku.
 - Tabel dipaginasi 50 baris per halaman (pilihan 25/50/100) agar tetap ringan.
 
 ## 4. Logika pengecekan
@@ -35,6 +38,11 @@ Bahasa antarmuka: Indonesia, sentence case, tombol berupa kata kerja jelas ("Cek
 5. Domain cocok jika hostname sama persis dengan target atau merupakan subdomain-nya.
 6. Simpan juga domain peringkat #1 dan URL yang terdeteksi.
 7. Mode demo: hasil acak tetapi konsisten per keyword (seeded).
+8. Sumber provider per keyword disimpan bersama run dan ditampilkan di tabel.
+
+### Provider Google Search
+- SearchApi: `GET https://www.searchapi.io/api/v1/search`, params `engine=google`, `q`, `gl`, `hl`, `page` (mulai 1), `api_key`; hasil `organic_results`.
+- Scrapingdog: `GET https://api.scrapingdog.com/google/`, params `query`, `country`, `language`, `page` (mulai 0), `api_key`; hasil `organic_results`.
 
 ## 5. Ringkasan statistik
 Dihitung dari hasil terbaru, ditampilkan sebagai satu strip dibatasi garis tipis:
