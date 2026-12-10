@@ -1,0 +1,59 @@
+# Kriteria Selesai dan Uji: serPALL
+
+## Fungsi inti
+- [ ] Domain + keyword + region menghasilkan rank, halaman, URL, dan kompetitor #1 yang benar.
+- [ ] `https://www.contoh.com/artikel/` dinormalisasi menjadi `contoh.com`.
+- [ ] Subdomain (`blog.contoh.com`) dianggap cocok dengan `contoh.com`.
+- [ ] Pengecekan berhenti di halaman tempat domain ditemukan (hemat kredit).
+- [ ] Keyword tidak ditemukan tertulis "Tidak ditemukan di Top N" sesuai kedalaman.
+
+## Batas 300 keyword
+- [ ] 300 keyword diterima; keyword ke-301 ditolak dengan pesan jelas dan tombol cek nonaktif.
+- [ ] Duplikat dan baris kosong dihapus sebelum dihitung.
+- [ ] Estimasi kredit tampil dan berubah saat keyword atau kedalaman berubah.
+- [ ] Estimasi di atas 1.000 kredit memunculkan dialog konfirmasi buatan sendiri.
+- [ ] Batalkan di tengah jalan menyimpan run berstatus "Sebagian".
+- [ ] "Lanjutkan" memproses hanya keyword yang belum dicek.
+- [ ] "Ulangi yang gagal" memproses hanya keyword yang error.
+- [ ] Error 401/403 menghentikan batch; error jaringan pada satu keyword tidak.
+- [ ] Tabel dengan 300 baris tetap responsif (paginasi bekerja).
+
+## Statistik, riwayat, perbandingan
+- [ ] Dua kali pengecekan berturut-turut memunculkan kolom Perubahan dan selisih statistik yang benar.
+- [ ] Rumus perubahan: `+N`, `-N`, `Baru`, `Hilang`, `-` sesuai SPEC.
+- [ ] Sparkline memakai maksimal 10 run terakhir dengan sumbu terbalik.
+- [ ] Maksimal 30 run per domain + region; yang terlama dibuang otomatis.
+- [ ] Dropdown pembanding dapat memilih run mana pun; statistik ikut berubah.
+
+## Tabel
+- [ ] Sortir semua kolom bekerja; "tidak ditemukan" di paling bawah pada rank naik.
+- [ ] Filter rank, filter perubahan, dan pencarian bekerja bersamaan.
+- [ ] Klik segmen Sebaran peringkat menerapkan filter; "Reset filter" membersihkannya.
+- [ ] Ekspor CSV sesuai filter dan sortir aktif; terbuka benar di Excel (BOM UTF-8).
+
+## Desain dan aksesibilitas
+- [ ] Nyaman dipakai dari 375px hingga 1440px; body tidak pernah scroll ke samping.
+- [ ] Tema terang dan gelap berfungsi, mengikuti preferensi sistem.
+- [ ] Fokus keyboard terlihat; kontras teks memenuhi WCAG AA.
+- [ ] Perubahan tidak hanya dibedakan lewat warna (ada tanda `+` / `-`).
+- [ ] Tidak memakai `alert()`, `confirm()`, atau `prompt()`.
+- [ ] `prefers-reduced-motion` dihormati.
+
+## Desain (Swiss Minimalist + Monochrome)
+- [ ] Nama tampil persis "serPALL" di bar atas dan judul tab.
+- [ ] Hanya token warna di `DESIGN.md` yang dipakai; tombol utama hitam (putih pada tema gelap).
+- [ ] Tidak ada gradien, bayangan dekoratif, atau radius lebih dari 2px.
+- [ ] Bilah Sebaran peringkat menjadi elemen paling menonjol dan bisa diklik untuk memfilter.
+- [ ] Penanda peringkat berupa kotak 8px di sebelah angka, bukan pil.
+
+## Deploy
+- [ ] Berjalan dari server lokal (Live Server, Laragon/XAMPP, Python).
+- [ ] Dapat dibuka dari HP lewat `http://IP-komputer:port` di WiFi yang sama.
+- [ ] Deploy ke Vercel tanpa build command; semua file termuat tanpa error 404.
+- [ ] Toggle "Lewat proxy" aktif di Vercel dan nonaktif (dengan keterangan) di server statis.
+- [ ] Langkah di `DEPLOY.md` dapat diikuti sampai selesai tanpa langkah yang hilang.
+
+## Teknis
+- [ ] Tidak ada error di console pada Mode Demo.
+- [ ] Aplikasi tetap berjalan jika localStorage tidak tersedia.
+- [ ] README menjelaskan cara mendapat API key Serper.dev, cara menjalankan lokal, dan catatan CORS SerpApi.
