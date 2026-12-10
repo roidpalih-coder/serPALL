@@ -34,6 +34,15 @@
     searchapi: { label: 'SearchApi' },
     scrapingdog: { label: 'Scrapingdog' }
   };
+  var CREATOR_INFO = {
+    name: 'roidpalih-coder',
+    links: [
+      { label: 'GitHub', text: 'roidpalih-coder', href: 'https://github.com/roidpalih-coder/' },
+      { label: 'Instagram', text: '@rdfllh__', href: 'https://instagram.com/rdfllh__/' },
+      { label: 'TikTok', text: '@pallnggolekmochaaa', href: 'https://www.tiktok.com/@pallnggolekmochaaa' },
+      { label: 'Email', text: 'roidpalih@gmail.com', href: 'mailto:roidpalih@gmail.com' }
+    ]
+  };
 
   var memoryStorage = Object.create(null);
   var storageState = { available: true, nearLimit: false, lastError: null };
@@ -1207,13 +1216,15 @@
   var dom = {};
   var confirmCallback = null;
   var lastFocusedBeforeModal = null;
+  var lastFocusedBeforeAbout = null;
+  var bodyOverflowBeforeAbout = '';
   var activeFatalAlert = '';
   var proxyCheckPromise = null;
 
   function cacheDom() {
     var ids = [
-      'demoModeBadge', 'headerCreditValue', 'toggleSidebarBtn', 'collapseSidebarBtn',
-      'controlSidebar', 'themeToggleBtn', 'themeIcon', 'themeLabel', 'globalAlertWrap',
+      'demoModeBadge', 'headerCreditValue', 'aboutBtn', 'openSidebarBtn', 'collapseSidebarBtn',
+      'controlSidebar', 'formHeading', 'themeToggleBtn', 'themeIcon', 'themeLabel', 'globalAlertWrap',
       'checkForm', 'providerSelect', 'apiKeyGroup', 'apiKeyInput', 'apiKeyErrorMsg',
       'toggleApiKeyVisBtn', 'proxyToggleRow', 'useProxyToggle', 'proxyStatusNote',
       'serpapiCorsNote', 'fallbackToggle', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
@@ -1234,6 +1245,7 @@
       'tableSummaryText', 'pageSizeSelect', 'resultsTableBody',
       'paginationInfo', 'prevPageBtn', 'nextPageBtn',
       'confirmModal', 'confirmModalTitle', 'confirmModalDesc', 'confirmCancelBtn', 'confirmAcceptBtn',
+      'aboutModal', 'aboutCreatorName', 'aboutLinks', 'aboutCloseBtn',
       'toastContainer'
     ];
     for (var i = 0; i < ids.length; i++) {
@@ -1252,8 +1264,70 @@
     }, 4000);
   }
 
+  function renderAboutDialog() {
+    dom.aboutCreatorName.textContent = CREATOR_INFO.name;
+    dom.aboutLinks.innerHTML = CREATOR_INFO.links.map(function (link) {
+      var email = link.label === 'Email';
+      return '<div class="min-h-[48px] flex items-center justify-between gap-4 border-b border-[var(--rule)]">' +
+        '<span class="text-[12px] font-medium text-[var(--text-2)]">' + esc(link.label) + '</span>' +
+        '<div class="flex items-center gap-2 text-right">' +
+        '<a class="min-h-[40px] inline-flex items-center text-[14px] text-[var(--text)] underline" href="' + esc(link.href) + '"' + (email ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + esc(link.text) + '</a>' +
+        (email ? '<button id="copyEmailBtn" type="button" class="min-h-[40px] px-2 text-[12px] font-medium btn-secondary">Salin</button>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
+  function closeAboutDialog() {
+    if (!dom.aboutModal || dom.aboutModal.classList.contains('hidden')) return;
+    var focusTarget = lastFocusedBeforeAbout;
+    dom.aboutModal.classList.add('hidden');
+    document.body.style.overflow = bodyOverflowBeforeAbout;
+    if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
+    lastFocusedBeforeAbout = null;
+  }
+
+  function openAboutDialog() {
+    if (!dom.aboutModal || confirmCallback || !dom.confirmModal.classList.contains('hidden')) return;
+    renderAboutDialog();
+    lastFocusedBeforeAbout = dom.aboutBtn;
+    bodyOverflowBeforeAbout = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dom.aboutModal.classList.remove('hidden');
+    var firstLink = dom.aboutLinks.querySelector('a');
+    if (firstLink) firstLink.focus();
+    else dom.aboutCloseBtn.focus();
+  }
+
+  function copyEmail() {
+    var email = CREATOR_INFO.links.filter(function (link) { return link.label === 'Email'; })[0].text;
+    var fallbackCopy = function () {
+      var input = document.createElement('textarea');
+      input.value = email;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+      document.body.removeChild(input);
+      var copyButton = dom.aboutLinks.querySelector('#copyEmailBtn');
+      if (copyButton) copyButton.focus();
+      return copied;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        navigator.clipboard.writeText(email).then(function () { showToast('Email disalin'); }).catch(function () {
+          showToast(fallbackCopy() ? 'Email disalin' : 'Gagal menyalin, salin manual');
+        });
+        return;
+      } catch (e) { /* pakai fallback */ }
+    }
+    showToast(fallbackCopy() ? 'Email disalin' : 'Gagal menyalin, salin manual');
+  }
+
   function showConfirm(opts) {
-    if (!dom.confirmModal) return Promise.resolve(false);
+    if (!dom.confirmModal || dom.aboutModal && !dom.aboutModal.classList.contains('hidden')) return Promise.resolve(false);
     lastFocusedBeforeModal = document.activeElement;
     dom.confirmModalTitle.textContent = opts.title || 'Konfirmasi';
     dom.confirmModalDesc.textContent = opts.message || '';
@@ -1418,13 +1492,15 @@
   }
 
   function syncSidebarUi() {
-    if (!dom.controlSidebar || !dom.toggleSidebarBtn) return;
+    if (!dom.controlSidebar || !dom.openSidebarBtn) return;
     if (state.sidebarOpen) {
       dom.controlSidebar.classList.remove('hidden');
-      dom.toggleSidebarBtn.setAttribute('aria-expanded', 'true');
+      dom.openSidebarBtn.classList.add('hidden');
+      dom.openSidebarBtn.setAttribute('aria-expanded', 'true');
     } else {
       dom.controlSidebar.classList.add('hidden');
-      dom.toggleSidebarBtn.setAttribute('aria-expanded', 'false');
+      dom.openSidebarBtn.classList.remove('hidden');
+      dom.openSidebarBtn.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -2377,16 +2453,50 @@
       }
     }
 
-    dom.toggleSidebarBtn.addEventListener('click', function () {
-      state.sidebarOpen = !state.sidebarOpen;
+    dom.openSidebarBtn.addEventListener('click', function () {
+      state.sidebarOpen = true;
       syncSidebarUi();
       if (state.currentRun) renderDistribution();
+      dom.formHeading.focus();
     });
 
     dom.collapseSidebarBtn.addEventListener('click', function () {
       state.sidebarOpen = false;
       syncSidebarUi();
       if (state.currentRun) renderDistribution();
+      dom.openSidebarBtn.focus();
+    });
+
+    dom.aboutBtn.addEventListener('click', openAboutDialog);
+    dom.aboutCloseBtn.addEventListener('click', closeAboutDialog);
+    dom.aboutModal.addEventListener('click', function (e) {
+      if (e.target === dom.aboutModal) closeAboutDialog();
+    });
+    dom.aboutLinks.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'copyEmailBtn') copyEmail();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (dom.aboutModal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeAboutDialog();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      var focusable = dom.aboutModal.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) { e.preventDefault(); return; }
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (!dom.aboutModal.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     });
 
     dom.providerSelect.addEventListener('change', function () {

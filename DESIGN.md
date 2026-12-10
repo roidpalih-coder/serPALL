@@ -71,7 +71,9 @@ Aturan:
 └────────────┴─────────────────────────────────────────────┘
 ```
 - Mobile: panel kontrol menjadi bagian buka-tutup di atas konten; statistik 2 kolom; tabel digulir horizontal di kontainernya sendiri.
-- Tablet: panel kontrol dilipat secara default, dibuka lewat tombol "Pengaturan".
+- Tablet: panel kontrol dilipat secara default, dibuka lewat tombol "Buka parameter".
+
+**Dialog Tentang.** Panel berlatar `--bg`, border 2px `--rule-strong`, tanpa radius atau bayangan dekoratif; lebar maksimal 480px. Tautan monokrom bergaris bawah, baris kontak tinggi minimal 40px, gerak menghormati `prefers-reduced-motion`.
 
 ## 6. Komponen
 **Strip statistik.** Satu baris enam angka tanpa kartu. Dipisahkan garis vertikal 1px. Tiap sel: label 12px di atas, angka 56px (rata-rata) atau 32px (lainnya), selisih 14px di bawah dengan tanda `+` atau `-`. Warna hanya pada selisih.
