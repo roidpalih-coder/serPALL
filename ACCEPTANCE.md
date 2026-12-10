@@ -57,6 +57,9 @@
 - [ ] Tidak ada error di console pada Mode Demo.
 - [ ] Aplikasi tetap berjalan jika localStorage tidak tersedia.
 - [ ] README menjelaskan cara mendapat API key Serper.dev, cara menjalankan lokal, dan catatan CORS SerpApi.
+- [ ] Blok Dapatkan API Key menampilkan Serper.dev dan SerpApi dengan URL, target tab baru, rel, teks sr-only, dan catatan.
+- [ ] Blok tetap tampil pada Mode Demo; label Dipilih mengikuti provider dan hilang untuk Demo.
+- [ ] Tautan dan label lolos escaping, fokus terlihat, tema terang/gelap dan lebar mobile/desktop berfungsi.
 - [ ] Provider SearchApi dan Scrapingdog meneruskan query, locale, halaman, key; hasil organik konsisten.
 - [ ] Key terpisah per provider; migrasi mempertahankan key lama dan riwayat run.
 - [ ] Fallback aktif mencoba provider berkey saat provider sebelumnya gagal; atribusi tampil di tabel/riwayat.

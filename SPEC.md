@@ -10,6 +10,7 @@ Bahasa antarmuka: Indonesia, sentence case, tombol berupa kata kerja jelas ("Cek
 |---|---|
 | API Provider | `Serper.dev` (default), `SerpApi`, `SearchApi`, `Scrapingdog`, `Mode Demo`. Di mode demo, sembunyikan API key dan tampilkan label "Data simulasi" di bar atas |
 | API Key | Input password, disimpan terpisah per provider di localStorage. Tampilkan catatan CORS untuk provider yang butuh proxy |
+| Dapatkan API Key | Blok di bawah input API key, tetap tampil pada Mode Demo; link Serper.dev dan SerpApi, catatan kuota informatif, tandai provider terpilih |
 | Fallback provider | Toggle opsional; bila aktif, coba key provider lain berurutan setelah error jaringan, HTTP, kuota, atau auth. Tampilkan sumber efektif per keyword |
 | Region | Indonesia `gl=id,hl=id` (default); AS `us,en`; Malaysia `my,ms`; Singapura `sg,en` |
 | Target Domain | Normalisasi otomatis: hapus protokol, `www.`, path, query, port; huruf kecil. Tampilkan hasil normalisasi saat mengetik |

@@ -57,6 +57,13 @@ Klik **Coba Mode Demo** untuk mencoba tanpa API key. Untuk hasil Google nyata, p
 
 ## Provider API
 
+### Mendapatkan API key
+
+- [Serper.dev](https://serper.dev/api-keys) — 2.500 query gratis saat daftar.
+- [SerpApi](https://serpapi.com/manage-api-key) — 250 pencarian gratis per bulan.
+
+Halaman penyedia mungkin meminta Anda masuk atau mendaftar terlebih dahulu.
+
 ### Serper.dev
 
 1. Buat akun di [serper.dev](https://serper.dev/).

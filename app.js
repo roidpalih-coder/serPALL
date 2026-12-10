@@ -34,6 +34,10 @@
     searchapi: { label: 'SearchApi' },
     scrapingdog: { label: 'Scrapingdog' }
   };
+  var API_KEY_LINKS = [
+    { id: 'serper', name: 'Serper.dev', keyUrl: 'https://serper.dev/api-keys', note: '2.500 query gratis saat daftar' },
+    { id: 'serpapi', name: 'SerpApi', keyUrl: 'https://serpapi.com/manage-api-key', note: '250 pencarian gratis per bulan' }
+  ];
   var CREATOR_INFO = {
     name: 'roidpalih-coder',
     links: [
@@ -1225,6 +1229,7 @@
     var ids = [
       'demoModeBadge', 'headerCreditValue', 'aboutBtn', 'openSidebarBtn', 'collapseSidebarBtn',
       'controlSidebar', 'formHeading', 'themeToggleBtn', 'themeIcon', 'themeLabel', 'globalAlertWrap',
+      'apiKeyLinksList',
       'checkForm', 'providerSelect', 'apiKeyGroup', 'apiKeyInput', 'apiKeyErrorMsg',
       'toggleApiKeyVisBtn', 'proxyToggleRow', 'useProxyToggle', 'proxyStatusNote',
       'serpapiCorsNote', 'fallbackToggle', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
@@ -1518,6 +1523,7 @@
     var isDemo = state.provider === 'demo';
 
     dom.providerSelect.value = state.provider;
+    renderApiKeyLinks();
     dom.apiKeyInput.value = state.apiKey;
     dom.fallbackToggle.checked = state.fallbackEnabled;
     dom.regionSelect.value = state.region;
@@ -1619,6 +1625,20 @@
     dom.domainInput.disabled = lock;
     dom.depthSelect.disabled = lock;
     dom.keywordsInput.disabled = lock;
+  }
+
+  function renderApiKeyLinks() {
+    if (!dom.apiKeyLinksList) return;
+    dom.apiKeyLinksList.innerHTML = API_KEY_LINKS.map(function (entry) {
+      var selected = state.provider !== 'demo' && state.provider === entry.id;
+      return '<div class="min-h-[48px] flex items-center justify-between gap-2 border-b border-[var(--rule)]">' +
+        '<div class="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">' +
+        '<a class="min-h-[40px] inline-flex items-center text-[14px] font-medium text-[var(--text)] underline" href="' + esc(entry.keyUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(entry.name) + '<span class="sr-only"> (membuka tab baru)</span></a>' +
+        '<span class="text-[12px] text-[var(--text-2)]">' + esc(entry.note) + '</span>' +
+        '</div>' +
+        (selected ? '<span class="shrink-0 text-[12px] font-semibold text-[var(--text)]">Dipilih</span>' : '') +
+        '</div>';
+    }).join('');
   }
 
   function getRegionParts() {
