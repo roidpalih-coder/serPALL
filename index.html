@@ -255,6 +255,8 @@
               <select id="providerSelect" class="w-full h-[40px] px-2 text-[14px] ctrl">
                 <option value="serper">Serper.dev</option>
                 <option value="serpapi">SerpApi</option>
+                <option value="searchapi">SearchApi</option>
+                <option value="scrapingdog">Scrapingdog</option>
                 <option value="demo">Mode Demo</option>
               </select>
             </div>
@@ -280,7 +282,7 @@
               />
               <p id="apiKeyErrorMsg" class="hidden text-[12px] font-medium text-[var(--miss)]" role="alert"></p>
               <p id="apiKeyHint" class="text-[12px] text-[var(--text-2)]">
-                Disimpan lokal di browser Anda.
+                API key terpisah per provider, disimpan lokal di browser.
               </p>
 
               <!-- Proxy Toggle -->
@@ -295,6 +297,12 @@
                 </label>
                 <p id="proxyStatusNote" class="text-[12px] text-[var(--text-2)]"></p>
               </div>
+
+              <label for="fallbackToggle" class="flex items-center justify-between gap-2 min-h-[40px] cursor-pointer border-t border-[var(--rule)] pt-2">
+                <span class="text-[14px] font-medium">Fallback provider</span>
+                <input id="fallbackToggle" type="checkbox" class="w-4 h-4 accent-[var(--text)] cursor-pointer" />
+              </label>
+              <p class="text-[12px] text-[var(--text-2)]">Beralih hanya jika provider utama gagal; isi API key provider cadangan.</p>
 
               <div id="serpapiCorsNote" class="hidden p-2 border border-[var(--mid)] bg-[var(--bg)] text-[12px] text-[var(--text)]">
                 SerpApi umumnya diblokir CORS jika dipanggil langsung dari browser. Gunakan toggle Lewat proxy saat di-deploy ke Vercel.
@@ -439,6 +447,8 @@
               <span id="runRegionBadge" class="text-[12px] font-medium text-[var(--text-2)] tabular-nums"></span>
               <span id="runStatusBadge" class="inline-flex items-center gap-2 text-[12px] font-medium"></span>
               <span id="runTimestampLabel" class="text-[12px] text-[var(--text-2)] tabular-nums"></span>
+              <span id="runSourceLabel" class="text-[12px] text-[var(--text-2)]"></span>
+              <span id="runProviderStatusLabel" class="text-[12px] text-[var(--miss)]" role="status"></span>
             </div>
             <div id="runRecoveryActions" class="flex flex-wrap items-center gap-2">
               <button
@@ -454,6 +464,9 @@
                 class="hidden min-h-[40px] px-4 text-[14px] font-medium btn-secondary"
               >
                 Ulangi yang gagal
+              </button>
+              <button id="runRefreshBtn" type="button" class="hidden min-h-[40px] px-4 text-[14px] font-medium btn-secondary">
+                Refresh hasil
               </button>
             </div>
           </section>
@@ -611,7 +624,7 @@
             </div>
 
             <div class="overflow-x-auto max-h-[640px] overflow-y-auto border-b border-[var(--rule)]">
-              <table class="w-full min-w-[780px] border-collapse text-[14px]">
+              <table class="w-full min-w-[900px] border-collapse text-[14px]">
                 <thead class="sticky top-0 z-10 bg-[var(--surface)] border-b-2 border-[var(--rule-strong)] text-[12px] font-semibold">
                   <tr>
                     <th scope="col" aria-sort="none" class="text-left px-2 py-2 whitespace-nowrap">
@@ -644,6 +657,7 @@
                         <span class="sort-ind text-[12px] text-[var(--text-2)]" aria-hidden="true"></span>
                       </button>
                     </th>
+                    <th scope="col" class="text-left px-2 py-2 whitespace-nowrap">Sumber</th>
                     <th scope="col" aria-sort="none" class="text-left px-2 py-2 whitespace-nowrap">
                       <button type="button" data-sort="url" class="sort-btn inline-flex items-center gap-1 min-h-[40px] px-2 text-[var(--text)]">
                         <span>URL terdeteksi</span>

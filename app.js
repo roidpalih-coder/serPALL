@@ -7,8 +7,10 @@
   // =========================================================================
   var STORAGE_KEYS = {
     API_KEY: 'serp_api_key',
+    API_KEYS: 'serp_api_keys',
     USE_PROXY: 'serp_use_proxy',
     PROVIDER: 'serp_provider',
+    FALLBACK: 'serp_fallback',
     FORM: 'serp_form',
     RUNS_PREFIX: 'serp_runs:'
   };
@@ -23,6 +25,14 @@
     'us|en': { gl: 'us', hl: 'en', label: 'Amerika Serikat (us/en)' },
     'my|ms': { gl: 'my', hl: 'ms', label: 'Malaysia (my/ms)' },
     'sg|en': { gl: 'sg', hl: 'en', label: 'Singapura (sg/en)' }
+  };
+
+  var PROVIDER_ORDER = ['serper', 'serpapi', 'searchapi', 'scrapingdog'];
+  var PROVIDERS = {
+    serper: { label: 'Serper.dev' },
+    serpapi: { label: 'SerpApi' },
+    searchapi: { label: 'SearchApi' },
+    scrapingdog: { label: 'Scrapingdog' }
   };
 
   var memoryStorage = Object.create(null);
@@ -370,8 +380,8 @@
   }
 
   function interpretProviderResponse(provider, res, data) {
-    var label = provider === 'serpapi' ? 'SerpApi' : 'Serper.dev';
-    if (res.status === 401 || res.status === 403) {
+    var label = PROVIDERS[provider] ? PROVIDERS[provider].label : provider;
+    if (res.status === 401 || res.status === 402 || res.status === 403) {
       throw createTypedError(
         'fatal',
         'API key ' + label + ' tidak valid atau kredit habis (HTTP ' + res.status + '). Periksa API key atau kuota akun Anda.'
@@ -387,18 +397,23 @@
       lower.indexOf('invalid api key') !== -1 ||
       lower.indexOf('run out of searches') !== -1 ||
       lower.indexOf('not enough credits') !== -1 ||
+      lower.indexOf('insufficient credits') !== -1 ||
+      lower.indexOf('insufficient balance') !== -1 ||
+      lower.indexOf('credits exhausted') !== -1 ||
+      lower.indexOf('credit limit') !== -1 ||
+      lower.indexOf('quota exceeded') !== -1 ||
       lower.indexOf('unauthorized') !== -1
     ) {
       throw createTypedError('fatal', label + ' menolak akses: ' + errMsg + '. Periksa API key atau sisa kredit Anda.');
     }
-    if (errMsg && (provider === 'serpapi' || !res.ok)) {
+    if (errMsg && (provider !== 'serper' || !res.ok)) {
       throw createTypedError('request', label + ' gagal (' + errMsg + '). Ulangi keyword ini.');
     }
     if (!res.ok) {
       throw createTypedError('request', label + ' gagal (HTTP ' + res.status + '). Ulangi keyword ini.');
     }
 
-    if (provider === 'serpapi') {
+    if (provider === 'serpapi' || provider === 'searchapi' || provider === 'scrapingdog') {
       return data && Array.isArray(data.organic_results) ? data.organic_results : [];
     }
     return data && Array.isArray(data.organic) ? data.organic : [];
@@ -447,6 +462,36 @@
     return interpretProviderResponse('serpapi', res, data);
   }
 
+  async function searchapiPage(key, q, gl, hl, page, signal) {
+    var url = 'https://www.searchapi.io/api/v1/search?engine=google&q=' + encodeURIComponent(q) +
+      '&gl=' + encodeURIComponent(gl) + '&hl=' + encodeURIComponent(hl) + '&page=' + page +
+      '&api_key=' + encodeURIComponent(key);
+    var res;
+    try {
+      res = await fetch(url, { method: 'GET', signal: signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      throw createTypedError('network', 'Gagal mengakses SearchApi. Periksa koneksi atau gunakan proxy bila CORS memblokir permintaan.');
+    }
+    var data = await res.json().catch(function () { return null; });
+    return interpretProviderResponse('searchapi', res, data);
+  }
+
+  async function scrapingdogPage(key, q, gl, hl, page, signal) {
+    var url = 'https://api.scrapingdog.com/google/?api_key=' + encodeURIComponent(key) +
+      '&query=' + encodeURIComponent(q) + '&country=' + encodeURIComponent(gl) +
+      '&language=' + encodeURIComponent(hl) + '&page=' + (page - 1);
+    var res;
+    try {
+      res = await fetch(url, { method: 'GET', signal: signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      throw createTypedError('network', 'Gagal mengakses Scrapingdog. Periksa koneksi atau gunakan proxy bila CORS memblokir permintaan.');
+    }
+    var data = await res.json().catch(function () { return null; });
+    return interpretProviderResponse('scrapingdog', res, data);
+  }
+
   async function viaProxy(provider, apiKey, params, signal) {
     var res;
     try {
@@ -481,13 +526,18 @@
   function fetchPage(provider, key, q, gl, hl, page, signal, context) {
     if (provider === 'demo') return demoPage(key, q, gl, hl, page, context);
     if (context && context.useProxy) {
-      var params =
-        provider === 'serpapi'
-          ? { engine: 'google', q: q, gl: gl, hl: hl, num: 10, start: (page - 1) * 10 }
-          : { q: q, gl: gl, hl: hl, num: 10, page: page };
+      var params = provider === 'serpapi'
+        ? { engine: 'google', q: q, gl: gl, hl: hl, num: 10, start: (page - 1) * 10 }
+        : provider === 'searchapi'
+        ? { engine: 'google', q: q, gl: gl, hl: hl, page: page }
+        : provider === 'scrapingdog'
+        ? { query: q, country: gl, language: hl, page: page - 1 }
+        : { q: q, gl: gl, hl: hl, num: 10, page: page };
       return viaProxy(provider, key, params, signal);
     }
     if (provider === 'serpapi') return serpapiPage(key, q, gl, hl, page, signal);
+    if (provider === 'searchapi') return searchapiPage(key, q, gl, hl, page, signal);
+    if (provider === 'scrapingdog') return scrapingdogPage(key, q, gl, hl, page, signal);
     return serperPage(key, q, gl, hl, page, signal);
   }
 
@@ -556,6 +606,7 @@
             url: link,
             top1: top1,
             depth: depth,
+            source: provider,
             error: null
           };
         }
@@ -571,7 +622,72 @@
       url: '',
       top1: top1,
       depth: depth,
+      source: provider,
       error: null
+    };
+  }
+
+  function getProviderOrder(primary) {
+    return [primary].concat(PROVIDER_ORDER.filter(function (id) { return id !== primary; }));
+  }
+
+  async function checkKeywordWithFallback(opts) {
+    var order = opts.fallbackEnabled && opts.provider !== 'demo' ? getProviderOrder(opts.provider) : [opts.provider];
+    var keys = opts.providerKeys || {};
+    var candidates = order.filter(function (id) {
+      return !(opts.blockedProviders && opts.blockedProviders[id]) &&
+        (id === 'demo' || typeof keys[id] === 'string' && Boolean(keys[id].trim()));
+    });
+    var failures = [];
+    var queried = [];
+    var hasMadeRequest = Boolean(opts.hasMadeRequest);
+    var fatalProviders = opts.blockedProviders || Object.create(null);
+    for (var i = 0; i < candidates.length; i++) {
+      var provider = candidates[i];
+      try {
+        var result = await checkKeyword(Object.assign({}, opts, {
+          provider: provider,
+          apiKey: provider === 'demo' ? '' : keys[provider].trim(),
+          hasMadeRequest: hasMadeRequest,
+          useProxy: Boolean(opts.useProxy || provider === 'serpapi' && opts.proxyAvailable || opts.fallbackEnabled && opts.proxyAvailable),
+          onRequestTick: function () {
+            hasMadeRequest = true;
+            if (opts.onRequestTick) opts.onRequestTick();
+          }
+        }));
+        queried.push(provider);
+        result.usedFallback = queried.length > 1 || order.indexOf(provider) > 0;
+        result.sources = queried;
+        result.providerFailures = failures.map(function (item) {
+          return { provider: item.provider, errorType: item.error.errorType || 'request', message: item.error.message };
+        });
+        return result;
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw err;
+        failures.push({ provider: provider, error: err });
+        queried.push(provider);
+        if (err && err.errorType === 'fatal') fatalProviders[provider] = true;
+      }
+    }
+    var last = failures.length ? failures[failures.length - 1].error : createTypedError('fatal', 'Tidak ada provider dengan API key yang tersedia.');
+    var allFatal = failures.every(function (item) { return item.error && item.error.errorType === 'fatal'; });
+    var lastRecoverable = failures.slice().reverse().find(function (item) { return !item.error || item.error.errorType !== 'fatal'; });
+    return {
+      keyword: opts.keyword,
+      rank: null,
+      page: null,
+      url: '',
+      top1: '',
+      depth: opts.depth,
+      source: failures.length ? failures[failures.length - 1].provider : opts.provider,
+      sources: queried,
+      providerFailures: failures.map(function (item) {
+        return { provider: item.provider, errorType: item.error.errorType || 'request', message: item.error.message };
+      }),
+      errorType: allFatal ? 'fatal' : (lastRecoverable ? lastRecoverable.error.errorType || 'request' : 'request'),
+      error: failures.length > 1
+        ? failures.map(function (item) { return PROVIDERS[item.provider].label + ': ' + item.error.message; }).join(' | ')
+        : last.message
     };
   }
 
@@ -609,6 +725,10 @@
       hl: run.hl,
       depth: run.depth,
       provider: run.provider,
+      sources: Array.isArray(run.sources) ? run.sources.slice() : [],
+      fallbackEnabled: Boolean(run.fallbackEnabled),
+      fallbackUsed: Boolean(run.fallbackUsed),
+      providerStatus: Object.assign({}, run.providerStatus || {}),
       status: run.status,
       demoGen: run.demoGen || 0,
       pendingKeywords: Array.isArray(run.pendingKeywords) ? run.pendingKeywords.slice() : [],
@@ -1060,6 +1180,8 @@
   var state = {
     provider: 'serper',
     apiKey: '',
+    providerKeys: {},
+    fallbackEnabled: false,
     useProxy: false,
     proxyAvailable: false,
     proxyChecked: false,
@@ -1094,13 +1216,13 @@
       'controlSidebar', 'themeToggleBtn', 'themeIcon', 'themeLabel', 'globalAlertWrap',
       'checkForm', 'providerSelect', 'apiKeyGroup', 'apiKeyInput', 'apiKeyErrorMsg',
       'toggleApiKeyVisBtn', 'proxyToggleRow', 'useProxyToggle', 'proxyStatusNote',
-      'serpapiCorsNote', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
+      'serpapiCorsNote', 'fallbackToggle', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
       'depthSelect', 'keywordsInput', 'keywordCounter', 'keywordMetaInfo', 'keywordErrorMsg',
       'creditEstimateText', 'creditWarningText', 'formErrorMsg', 'startCheckBtn', 'cancelCheckBtn',
       'historyScopeLabel', 'clearHistoryBtn', 'historyList',
       'emptyState', 'tryDemoBtn', 'dashboardContent',
-      'runDomainLabel', 'runRegionBadge', 'runStatusBadge', 'runTimestampLabel',
-      'resumeRunBtn', 'retryFailedBtn',
+      'runDomainLabel', 'runRegionBadge', 'runStatusBadge', 'runTimestampLabel', 'runSourceLabel', 'runProviderStatusLabel',
+      'resumeRunBtn', 'retryFailedBtn', 'runRefreshBtn',
       'progressSection', 'progressStatusText', 'progressEtaText', 'progressBarFill',
       'statAvgRank', 'statAvgDelta', 'statTop3', 'statTop3Delta',
       'statTop10', 'statTop10Pct', 'statTop10Delta',
@@ -1180,8 +1302,11 @@
 
   function saveFormToStorage() {
     storageSet(STORAGE_KEYS.PROVIDER, state.provider);
+    state.providerKeys[state.provider] = state.apiKey;
+    storageSet(STORAGE_KEYS.API_KEYS, JSON.stringify(state.providerKeys));
     storageSet(STORAGE_KEYS.API_KEY, state.apiKey);
     storageSet(STORAGE_KEYS.USE_PROXY, state.useProxy ? '1' : '0');
+    storageSet(STORAGE_KEYS.FALLBACK, state.fallbackEnabled ? '1' : '0');
     storageSet(
       STORAGE_KEYS.FORM,
       JSON.stringify({
@@ -1197,11 +1322,22 @@
 
   function loadFormFromStorage() {
     var savedProvider = storageGet(STORAGE_KEYS.PROVIDER, 'serper');
-    if (savedProvider === 'serper' || savedProvider === 'serpapi' || savedProvider === 'demo') {
+    if (savedProvider === 'serper' || savedProvider === 'serpapi' || savedProvider === 'searchapi' || savedProvider === 'scrapingdog' || savedProvider === 'demo') {
       state.provider = savedProvider;
     }
-    state.apiKey = storageGet(STORAGE_KEYS.API_KEY, '') || '';
+    try {
+      var savedKeys = JSON.parse(storageGet(STORAGE_KEYS.API_KEYS, '{}'));
+      state.providerKeys = {};
+      if (savedKeys && typeof savedKeys === 'object' && !Array.isArray(savedKeys)) {
+        Object.keys(savedKeys).forEach(function (id) {
+          if (typeof savedKeys[id] === 'string') state.providerKeys[id] = savedKeys[id];
+        });
+      }
+    } catch (e) { state.providerKeys = {}; }
+    if (!storageGet(STORAGE_KEYS.API_KEYS, null)) state.providerKeys[state.provider] = storageGet(STORAGE_KEYS.API_KEY, '') || '';
+    state.apiKey = state.providerKeys[state.provider] || '';
     state.useProxy = storageGet(STORAGE_KEYS.USE_PROXY, '0') === '1';
+    state.fallbackEnabled = storageGet(STORAGE_KEYS.FALLBACK, '0') === '1';
 
     var rawForm = storageGet(STORAGE_KEYS.FORM, null);
     if (rawForm) {
@@ -1307,6 +1443,7 @@
 
     dom.providerSelect.value = state.provider;
     dom.apiKeyInput.value = state.apiKey;
+    dom.fallbackToggle.checked = state.fallbackEnabled;
     dom.regionSelect.value = state.region;
     dom.depthSelect.value = String(state.depth);
 
@@ -1336,15 +1473,15 @@
       } else {
         dom.useProxyToggle.disabled = state.isRunning;
         dom.useProxyToggle.checked = state.useProxy;
-        dom.proxyStatusNote.textContent = 'Opsional untuk Serper.dev bila terblokir CORS. Hanya meneruskan ke google.serper.dev.';
+        dom.proxyStatusNote.textContent = 'Opsional bila provider diblokir CORS. Proxy hanya meneruskan ke host API yang diizinkan.';
       }
     }
 
-    if (state.provider === 'serpapi') {
+    if (state.provider === 'serpapi' || state.provider === 'searchapi' || state.provider === 'scrapingdog') {
       dom.serpapiCorsNote.classList.remove('hidden');
       dom.serpapiCorsNote.textContent = state.proxyAvailable
-        ? 'SerpApi umumnya diblokir CORS jika dipanggil langsung dari browser. Lewat proxy aktif dan wajib untuk provider ini.'
-        : 'SerpApi umumnya diblokir CORS jika dipanggil langsung dari browser. Deploy ke Vercel untuk memakai toggle Lewat proxy.';
+        ? 'Jika provider memblokir CORS, aktifkan Lewat proxy. SerpApi menggunakan proxy otomatis.'
+        : 'Jika provider memblokir CORS, deploy ke Vercel untuk memakai Lewat proxy.';
     } else {
       dom.serpapiCorsNote.classList.add('hidden');
     }
@@ -1697,6 +1834,11 @@
     var ch = changeMap ? changeMap.get(kLower) : null;
     var points = trendMap ? trendMap.get(kLower) : [];
     var pageHtml = row.page !== null && row.page !== undefined ? String(row.page) : '—';
+    var sourceLabel = row.source === 'demo' ? 'Demo' : (PROVIDERS[row.source] ? PROVIDERS[row.source].label : row.source || '—');
+    var sourceTitle = (row.sources || []).map(function (id) { return PROVIDERS[id] ? PROVIDERS[id].label : id; }).join(' / ');
+    var failureTitle = (row.providerFailures || []).map(function (item) {
+      return (PROVIDERS[item.provider] ? PROVIDERS[item.provider].label : item.provider) + ': ' + item.message;
+    }).join(' | ');
 
     var safeUrl = safeWebUrl(row.url);
     var urlHtml = safeUrl
@@ -1719,6 +1861,7 @@
       '<td class="px-4 py-2 text-right whitespace-nowrap">' + renderChangeCell(ch) + '</td>' +
       '<td class="px-4 py-2 text-center">' + renderSparkline(points) + '</td>' +
       '<td class="px-4 py-2 text-right tabular-nums text-[var(--text-2)]">' + pageHtml + '</td>' +
+      '<td class="px-2 py-2 text-[12px] text-[var(--text-2)] whitespace-nowrap" title="' + esc([sourceTitle, failureTitle].filter(Boolean).join(' | ')) + '">' + esc(sourceLabel) + (row.usedFallback ? ' *' : '') + '</td>' +
       '<td class="px-4 py-2 text-left">' + urlHtml + '</td>' +
       '<td class="px-4 py-2 text-left text-[var(--text-2)]">' + top1Html + '</td>' +
       '</tr>'
@@ -1794,7 +1937,7 @@
 
     if (paged.items.length === 0) {
       dom.resultsTableBody.innerHTML =
-        '<tr><td colspan="7" class="px-4 py-8 text-left text-[var(--text-2)]">Tidak ada keyword yang sesuai dengan filter aktif.</td></tr>';
+        '<tr><td colspan="8" class="px-4 py-8 text-left text-[var(--text-2)]">Tidak ada keyword yang sesuai dengan filter aktif.</td></tr>';
       return;
     }
 
@@ -1865,7 +2008,7 @@
       var isCurrent = r.id === activeId;
       var dotColor = r.status === 'sebagian' ? 'var(--mid)' : 'var(--top)';
       var statusLabel = r.status === 'sebagian' ? 'Sebagian' : 'Selesai';
-      var provLabel = r.provider === 'demo' ? 'Demo' : r.provider === 'serpapi' ? 'SerpApi' : 'Serper';
+      var provLabel = r.provider === 'demo' ? 'Demo' : PROVIDERS[r.provider] ? PROVIDERS[r.provider].label : r.provider;
 
       return (
         '<div class="p-2 border border-[var(--rule)] ' +
@@ -1879,7 +2022,7 @@
         '</span>' +
         '</div>' +
         '<div class="flex items-center justify-between gap-2 text-[12px] text-[var(--text-2)] tabular-nums">' +
-        '<span>' + r.results.length + ' kw · Top ' + r.depth + ' · ' + provLabel + '</span>' +
+        '<span>' + r.results.length + ' kw · Top ' + r.depth + ' · ' + esc(provLabel) + (r.fallbackUsed ? ' · fallback' : '') + '</span>' +
         '<div class="flex items-center gap-2">' +
         '<button type="button" data-history-view="' + esc(r.id) + '" class="min-h-[40px] px-2 text-[12px] font-medium text-[var(--text)] underline">Lihat</button>' +
         '<button type="button" data-history-del="' + esc(r.id) + '" class="min-h-[40px] px-2 text-[12px] font-medium text-[var(--miss)] underline">Hapus</button>' +
@@ -1927,6 +2070,10 @@
     dom.runDomainLabel.textContent = r.domain;
     dom.runRegionBadge.textContent = (r.gl || 'id').toUpperCase() + ' / Top ' + r.depth;
     dom.runTimestampLabel.textContent = formatDateShort(r.at);
+    dom.runSourceLabel.textContent = 'Provider: ' + (r.provider === 'demo' ? 'Demo' : PROVIDERS[r.provider] ? PROVIDERS[r.provider].label : r.provider) + (r.fallbackUsed ? ' · fallback' : '');
+    dom.runProviderStatusLabel.textContent = Object.keys(r.providerStatus || {}).map(function (id) {
+      return (PROVIDERS[id] ? PROVIDERS[id].label : id) + ': ' + r.providerStatus[id].status;
+    }).join(' · ');
 
     var dotColor = r.status === 'sebagian' ? 'var(--mid)' : 'var(--top)';
     var statusLabel = r.status === 'sebagian' ? 'Sebagian' : 'Selesai';
@@ -1936,6 +2083,9 @@
 
     var pendingCount = Array.isArray(r.pendingKeywords) ? r.pendingKeywords.length : 0;
     var failedCount = (r.results || []).filter(function (item) { return Boolean(item.error); }).length;
+
+    dom.runRefreshBtn.classList.toggle('hidden', state.isRunning || !(r.results || []).length);
+    dom.runRefreshBtn.disabled = state.isRunning;
 
     if (!state.isRunning && pendingCount > 0) {
       dom.resumeRunBtn.classList.remove('hidden');
@@ -1995,7 +2145,11 @@
     var reg = getRegionParts();
     var depth = Number(state.depth) || 100;
     var provider = state.provider;
-    var apiKey = (state.apiKey || '').trim();
+    var providerKeys = Object.assign({}, state.providerKeys);
+    providerKeys[provider] = state.apiKey;
+    var apiKey = (providerKeys[provider] || '').trim();
+    state.providerKeys[provider] = state.apiKey;
+    saveFormToStorage();
     var useProxy = provider !== 'demo' && state.proxyAvailable && (provider === 'serpapi' || state.useProxy);
 
     if (!isValidDomain(domain)) {
@@ -2006,9 +2160,9 @@
       return;
     }
 
-    if (provider !== 'demo' && !apiKey) {
+    if (provider !== 'demo' && !apiKey && !(state.fallbackEnabled && PROVIDER_ORDER.some(function (id) { return typeof providerKeys[id] === 'string' && providerKeys[id].trim(); }))) {
       dom.apiKeyErrorMsg.classList.remove('hidden');
-      dom.apiKeyErrorMsg.textContent = 'API key wajib diisi untuk ' + (provider === 'serpapi' ? 'SerpApi' : 'Serper.dev') + '.';
+      dom.apiKeyErrorMsg.textContent = 'API key wajib diisi untuk ' + (PROVIDERS[provider] ? PROVIDERS[provider].label : provider) + '.';
       dom.apiKeyInput.style.borderColor = 'var(--miss)';
       dom.apiKeyInput.focus();
       return;
@@ -2038,7 +2192,7 @@
         message:
           'Pengecekan ' + formatInt(list.length) + ' keyword pada Top ' + depth +
           ' memerlukan maksimal ' + formatInt(creditEst) + ' kredit' +
-          (provider === 'demo' ? ' (simulasi).' : '. Pastikan sisa kuota API Anda mencukupi.'),
+          (provider === 'demo' ? ' (simulasi).' : '. Fallback dapat memakai kredit dari beberapa provider; periksa kuota tiap akun.'),
         confirmLabel: 'Mulai cek'
       });
       if (!confirmed) return;
@@ -2058,6 +2212,10 @@
         hl: reg.hl,
         depth: depth,
         provider: provider,
+        sources: [],
+        fallbackEnabled: state.fallbackEnabled,
+        fallbackUsed: false,
+        providerStatus: {},
         status: 'sebagian',
         demoGen: latestGen,
         pendingKeywords: list.slice(),
@@ -2068,6 +2226,7 @@
     } else {
       runObj = state.currentRun;
       runObj.provider = provider;
+      runObj.fallbackEnabled = state.fallbackEnabled;
       if (mode === 'resume') runObj.depth = depth;
       runObj.at = Date.now();
     }
@@ -2089,6 +2248,7 @@
 
     var startedAt = Date.now();
     var hasMadeRequest = false;
+    var blockedProviders = Object.create(null);
     var fatalStopped = false;
     var aborted = false;
 
@@ -2106,8 +2266,11 @@
 
       var resultRow = null;
       try {
-        resultRow = await checkKeyword({
+        resultRow = await checkKeywordWithFallback({
           provider: provider,
+          providerKeys: providerKeys,
+          fallbackEnabled: state.fallbackEnabled,
+          blockedProviders: blockedProviders,
           apiKey: apiKey,
           keyword: kw,
           domain: domain,
@@ -2116,6 +2279,7 @@
           depth: mode === 'retry' ? (runObj.depth || depth) : depth,
           demoGen: runObj.demoGen || 0,
           useProxy: useProxy,
+          proxyAvailable: state.proxyAvailable,
           signal: state.abortController.signal,
           hasMadeRequest: hasMadeRequest,
           onRequestTick: function () { hasMadeRequest = true; }
@@ -2132,13 +2296,30 @@
           url: '',
           top1: '',
           depth: depth,
+          source: provider,
+          sources: [provider],
           error: (err && err.message) || 'Terjadi kesalahan saat mengecek keyword.'
         };
-        if (err && err.errorType === 'fatal') {
-          activeFatalAlert = err.message;
+        if (resultRow.errorType === 'fatal' || err && err.errorType === 'fatal') {
+          activeFatalAlert = resultRow.error || err.message;
           fatalStopped = true;
         }
       }
+
+      if (resultRow.errorType === 'fatal') {
+        activeFatalAlert = resultRow.error;
+        fatalStopped = true;
+      }
+
+      if (resultRow.sources) {
+        runObj.sources = (runObj.sources || []).concat(resultRow.sources).filter(function (id, index, all) { return all.indexOf(id) === index; });
+      }
+      if (resultRow.usedFallback) runObj.fallbackUsed = true;
+      if (!runObj.providerStatus) runObj.providerStatus = {};
+      (resultRow.providerFailures || []).forEach(function (failure) {
+        runObj.providerStatus[failure.provider] = { status: failure.errorType, message: failure.message };
+        if (failure.errorType === 'fatal') blockedProviders[failure.provider] = true;
+      });
 
       if (mode === 'retry') {
         var rIdx = runObj.results.findIndex(function (r) { return r.keyword.toLowerCase() === kw.toLowerCase(); });
@@ -2209,7 +2390,9 @@
     });
 
     dom.providerSelect.addEventListener('change', function () {
+      state.providerKeys[state.provider] = state.apiKey;
       state.provider = dom.providerSelect.value;
+      state.apiKey = state.providerKeys[state.provider] || '';
       clearFieldErrors();
       saveFormToStorage();
       syncFormUi();
@@ -2217,6 +2400,7 @@
 
     dom.apiKeyInput.addEventListener('input', function () {
       state.apiKey = dom.apiKeyInput.value;
+      state.providerKeys[state.provider] = state.apiKey;
       dom.apiKeyErrorMsg.classList.add('hidden');
       dom.apiKeyInput.style.borderColor = '';
       saveFormToStorage();
@@ -2284,6 +2468,16 @@
       e.preventDefault();
       if (state.isRunning) return;
       runBatch('new', parseKeywords(state.keywordsText).keywords);
+    });
+
+    dom.fallbackToggle.addEventListener('change', function () {
+      state.fallbackEnabled = dom.fallbackToggle.checked;
+      saveFormToStorage();
+    });
+
+    dom.runRefreshBtn.addEventListener('click', function () {
+      if (state.isRunning || !state.currentRun) return;
+      runBatch('new', state.currentRun.results.map(function (row) { return row.keyword; }).concat(state.currentRun.pendingKeywords || []));
     });
 
     dom.cancelCheckBtn.addEventListener('click', function () {
@@ -2480,10 +2674,13 @@
       fetchPage: fetchPage,
       serperPage: serperPage,
       serpapiPage: serpapiPage,
+      searchapiPage: searchapiPage,
+      scrapingdogPage: scrapingdogPage,
       demoPage: demoPage,
       viaProxy: viaProxy,
       detectProxy: detectProxy,
       checkKeyword: checkKeyword,
+      checkKeywordWithFallback: checkKeywordWithFallback,
       computeStats: computeStats,
       computeDistribution: computeDistribution,
       saveRun: saveRun,
