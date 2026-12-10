@@ -1,0 +1,103 @@
+<div align="center">
+
+# serPALL
+
+**Pantau peringkat Google per keyword.**
+
+Dashboard SEO ringan untuk mengecek posisi domain, membandingkan riwayat, dan menemukan keyword yang perlu ditindaklanjuti.
+
+[Mulai cepat](#mulai-cepat) · [Fitur](#fitur) · [Provider](#provider-api) · [Deploy](#deploy)
+
+</div>
+
+---
+
+## Sekilas
+
+| Cek rank | Bandingkan run | Ekspor CSV | Tanpa build |
+|:--:|:--:|:--:|:--:|
+| Hingga 300 keyword | Riwayat per domain | Format Excel-friendly | HTML + JavaScript |
+
+Pilih Serper.dev, SerpApi, atau Mode Demo. Hasil dan API key tersimpan lokal di browser; tidak memerlukan database.
+
+## Fitur
+
+- Region Google: Indonesia, Amerika Serikat, Malaysia, Singapura.
+- Kedalaman Top 10, 30, 50, atau 100; subdomain ikut dicocokkan.
+- Statistik, sebaran posisi interaktif, tren, serta perbandingan antar-run.
+- Pencarian, filter gabungan, sortir, paginasi, dan ekspor CSV UTF-8.
+- Batalkan, lanjutkan keyword tersisa, atau ulangi keyword yang gagal.
+- Tema terang/gelap, responsif, dan Mode Demo tanpa API key.
+
+## Mulai cepat
+
+### 1. Unduh proyek
+
+```bash
+git clone https://github.com/roidpalih-coder/serPALL.git
+cd serPALL
+```
+
+### 2. Jalankan server lokal
+
+Perlu Python 3:
+
+```bash
+python -m http.server 8000
+```
+
+Buka **http://localhost:8000**. Windows juga dapat memakai `py -m http.server 8000`.
+
+Tanpa terminal: buka folder proyek di VS Code, pasang ekstensi **Live Server**, lalu klik kanan `index.html` → **Open with Live Server**.
+
+### 3. Coba aplikasi
+
+Klik **Coba Mode Demo** untuk mencoba tanpa API key. Untuk hasil Google nyata, pilih provider, masukkan API key, domain, keyword, lalu klik **Cek peringkat**.
+
+## Provider API
+
+### Serper.dev
+
+1. Buat akun di [serper.dev](https://serper.dev/).
+2. Salin API key dari dashboard akun.
+3. Pilih **Serper.dev**, tempel key di kolom **API Key**.
+
+Serper.dev biasanya dapat dipanggil langsung dari browser. Jika muncul masalah CORS, deploy ke Vercel dan aktifkan **Lewat proxy**.
+
+### SerpApi
+
+SerpApi umumnya memerlukan proxy karena permintaan langsung dari browser diblokir CORS. Deploy ke Vercel, lalu pilih **SerpApi**; aplikasi menggunakan proxy tersedia otomatis.
+
+> API key disimpan di `localStorage` browser. Jangan gunakan perangkat bersama atau bagikan akses browser yang menyimpan key.
+
+## Akses dari HP lewat WiFi
+
+Jalankan server yang menerima koneksi jaringan:
+
+```bash
+python -m http.server 8000 --bind 0.0.0.0
+```
+
+Cari IP komputer (`ipconfig` di Windows), lalu buka `http://IP-KOMPUTER:8000` dari perangkat pada WiFi yang sama. Izinkan port di firewall bila diminta. Detail pemecahan masalah ada di [`DEPLOY.md`](DEPLOY.md).
+
+## Deploy
+
+### Vercel
+
+1. Impor repo ini di [vercel.com](https://vercel.com/).
+2. Pilih preset **Other**; kosongkan Build Command, Output Directory isi `.`.
+3. Klik **Deploy**. Proxy ada di `api/proxy.js`.
+
+Panduan lengkap untuk localhost, WiFi/LAN, Vercel, dan proxy: [`DEPLOY.md`](DEPLOY.md).
+
+## Catatan
+
+- Batas 300 keyword. Estimasi kredit ditampilkan sebelum run; konfirmasi muncul di atas 1.000 kredit.
+- Mode Demo memakai data simulasi konsisten; bukan data Google live.
+- Riwayat dan API key terpisah per browser/per alamat situs.
+- Antarmuka memakai Tailwind CSS dan IBM Plex Sans dari CDN, sehingga perlu koneksi internet untuk memuat tampilan lengkap.
+
+## Teknologi
+
+HTML5 · Tailwind CSS CDN · Vanilla JavaScript · Vercel Serverless Functions
+
