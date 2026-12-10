@@ -128,6 +128,8 @@ serpall/
 const ALLOWED = {
   serper: "https://google.serper.dev/search",
   serpapi: "https://serpapi.com/search.json",
+  searchapi: "https://www.searchapi.io/api/v1/search",
+  scrapingdog: "https://api.scrapingdog.com/google/",
 };
 
 export default async function handler(req, res) {
@@ -144,6 +146,9 @@ export default async function handler(req, res) {
         headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },
         body: JSON.stringify(params),
       });
+    } else if (provider === "serpapi") {
+      const qs = new URLSearchParams({ ...params, api_key: apiKey });
+      upstream = await fetch(`${base}?${qs}`);
     } else {
       const qs = new URLSearchParams({ ...params, api_key: apiKey });
       upstream = await fetch(`${base}?${qs}`);
@@ -155,7 +160,7 @@ export default async function handler(req, res) {
   }
 }
 ```
-Di aplikasi, toggle "Lewat proxy" mengirim `POST /api/proxy` dengan `{ provider, apiKey, params }`. Proxy hanya meneruskan ke dua host yang diizinkan, tidak menyimpan, dan tidak mencatat API key. Jangan menambahkan `console.log` yang mencetak isi permintaan.
+Di aplikasi, toggle "Lewat proxy" mengirim `POST /api/proxy` dengan `{ provider, apiKey, params }`. Proxy hanya meneruskan ke empat host allowlist (`api/proxy.js` memvalidasi nama parameter), tidak menyimpan, dan tidak mencatat API key. Jangan menambahkan `console.log` yang mencetak isi permintaan. Untuk `searchapi` kirim `engine=google`; Scrapingdog memakai `query`, `country`, `language`, `page` 0-based.
 
 ---
 
@@ -167,3 +172,5 @@ Di aplikasi, toggle "Lewat proxy" mengirim `POST /api/proxy` dengan `{ provider,
 - [ ] Ekspor CSV terunduh dan terbuka benar di Excel.
 - [ ] Tampilan nyaman di HP (375px) dan desktop.
 - [ ] Jika memakai proxy: toggle "Lewat proxy" berhasil untuk SerpApi.
+- [ ] Uji tanpa kredit: `node tests/provider-fallback.js`.
+- [ ] Fallback: isi dua key, aktifkan toggle, simulasi 402 dengan test; provider cadangan mengisi hasil.

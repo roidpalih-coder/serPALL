@@ -16,8 +16,8 @@ Tanpa build step; berjalan sebagai situs statis di localhost, jaringan WiFi, dan
 | Kelompok | Fungsi |
 |---|---|
 | Util | `normalizeDomain`, `hostOf`, `matchesDomain`, `parseKeywords`, `esc`, `sleep` |
-| Provider | `fetchPage(provider, key, q, gl, hl, page)`, `serperPage`, `serpapiPage`, `demoPage`, `viaProxy`, `detectProxy` |
-| Pengecekan | `checkKeyword`, `runBatch` (antrean, jeda, pembatalan, lanjutkan, ulangi gagal) |
+| Provider | `fetchPage`, `serperPage`, `serpapiPage`, `searchapiPage`, `scrapingdogPage`, `demoPage`, `viaProxy`, `detectProxy` |
+| Pengecekan | `checkKeyword`, `checkKeywordWithFallback`, `runBatch` (antrean, jeda, pembatalan, lanjutkan, ulangi gagal, refresh manual) |
 | Estimasi | `estimateCredits(count, depth)` |
 | Statistik | `computeStats(results, baseline)`, `computeDistribution(results)` |
 | Riwayat | `saveRun`, `loadRuns`, `deleteRun`, `compareRuns(current, baseline)`, `buildTrend(keyword, runs)` |
@@ -48,6 +48,10 @@ Tanpa build step; berjalan sebagai situs statis di localhost, jaringan WiFi, dan
   gl: "id", hl: "id",
   depth: 100,
   provider: "serper",
+  sources: ["serper", "searchapi"],
+  fallbackEnabled: true,
+  fallbackUsed: true,
+  providerStatus: { serper: { status: "fatal", message: "Insufficient credits" } },
   status: "selesai",  // "selesai" | "sebagian"
   results: [ /* hasil per keyword */ ]
 }
@@ -57,10 +61,11 @@ Tanpa build step; berjalan sebagai situs statis di localhost, jaringan WiFi, dan
 | Key | Isi |
 |---|---|
 | `serp_api_key` | API key |
+| `serp_api_keys` | Key terpisah per provider; migrasi membaca `serp_api_key` untuk provider tersimpan |
 | `serp_use_proxy` | status toggle proxy |
 | `serp_provider` | provider terpilih |
+| `serp_fallback` | status fallback provider |
 | `serp_form` | domain, keyword, region, kedalaman, tema |
-| `serp_runs:{domain}:{gl}` | array run, maksimal 30, terbaru di depan |
 
 Semua read/write dibungkus try/catch. Jika gagal, aplikasi tetap berjalan dan memberi peringatan bahwa riwayat tidak tersimpan. Tampilkan juga peringatan bila ukuran data mendekati batas (sekitar 5 MB).
 
@@ -77,9 +82,14 @@ Hasil: data.organic[] -> { link, title }
 GET https://serpapi.com/search.json?engine=google&q=...&gl=id&hl=id&num=10&start=0&api_key=<key>
 Hasil: data.organic_results[] -> { link, title }
 ```
-SerpApi umumnya diblokir CORS dari browser. Gunakan toggle "Lewat proxy" yang memanggil `POST /api/proxy` (body `{provider, apiKey, params}`), diimplementasikan sebagai fungsi serverless Vercel (kode di `DEPLOY.md`). Proxy hanya meneruskan ke `google.serper.dev` dan `serpapi.com`, dan tidak menyimpan atau mencatat API key. Aplikasi mendeteksi ketersediaan proxy dengan permintaan ringan ke `/api/proxy`; jika 404, toggle dinonaktifkan.
+**SearchApi** `GET https://www.searchapi.io/api/v1/search`: `engine=google`, `q`, `gl`, `hl`, `page` (1-based), `api_key`; `organic_results[]`.
 
-**Penanganan status**: 401/403 = key tidak valid atau kredit habis (error fatal, hentikan batch); 429 = tunggu lalu coba ulang maksimal 2 kali; error jaringan/CORS = tandai keyword, lanjutkan.
+**Scrapingdog** `GET https://api.scrapingdog.com/google/`: `query`, `country`, `language`, `page` (0-based), `api_key`; `organic_results[]`.
+
+Proxy allowlist meliputi keempat provider; setiap key hanya dikirim ke host tetap provider tersebut. Hasil menyimpan `source` per keyword. Fallback non-demo mencoba provider berkunci; respons auth/kuota failover per keyword, lalu batch lanjut kecuali semua keys ditolak. Refresh manual membuat run baru dari keyword run aktif; auto-refresh tidak tersedia.
+Provider dapat diblokir CORS dari browser. Gunakan toggle "Lewat proxy" yang memanggil `POST /api/proxy` (body `{provider, apiKey, params}`), diimplementasikan sebagai fungsi serverless Vercel. Proxy meneruskan hanya ke host allowlist provider dan tidak menyimpan atau mencatat API key. Aplikasi mendeteksi ketersediaan proxy lewat `/api/proxy`; jika 404, toggle dinonaktifkan.
+
+**Penanganan status**: 401/402/403 = auth/kuota; 429 = retry maksimal dua kali; fallback aktif mencoba provider berikutnya setelah error. Provider yang menolak key/kuota dilewati untuk sisa batch. Tanpa fallback, error fatal berhenti batch; network/CORS menandai keyword dan lanjut.
 
 ## 6. Alur batch
 ```

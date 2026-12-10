@@ -18,7 +18,7 @@ Dashboard SEO ringan untuk mengecek posisi domain, membandingkan riwayat, dan me
 |:--:|:--:|:--:|:--:|
 | Hingga 300 keyword | Riwayat per domain | Format Excel-friendly | HTML + JavaScript |
 
-Pilih Serper.dev, SerpApi, atau Mode Demo. Hasil dan API key tersimpan lokal di browser; tidak memerlukan database.
+Pilih Serper.dev, SerpApi, SearchApi, Scrapingdog, atau Mode Demo. Hasil dan API key tersimpan lokal di browser; tidak memerlukan database.
 
 ## Fitur
 
@@ -27,6 +27,7 @@ Pilih Serper.dev, SerpApi, atau Mode Demo. Hasil dan API key tersimpan lokal di 
 - Statistik, sebaran posisi interaktif, tren, serta perbandingan antar-run.
 - Pencarian, filter gabungan, sortir, paginasi, dan ekspor CSV UTF-8.
 - Batalkan, lanjutkan keyword tersisa, atau ulangi keyword yang gagal.
+- Fallback urut provider saat permintaan gagal, sumber ditampilkan per keyword; refresh manual menjalankan ulang keyword run.
 - Tema terang/gelap, responsif, dan Mode Demo tanpa API key.
 
 ## Mulai cepat
@@ -68,7 +69,13 @@ Serper.dev biasanya dapat dipanggil langsung dari browser. Jika muncul masalah C
 
 SerpApi umumnya memerlukan proxy karena permintaan langsung dari browser diblokir CORS. Deploy ke Vercel, lalu pilih **SerpApi**; aplikasi menggunakan proxy tersedia otomatis.
 
-> API key disimpan di `localStorage` browser. Jangan gunakan perangkat bersama atau bagikan akses browser yang menyimpan key.
+### SearchApi dan Scrapingdog
+
+Pilih provider, masukkan API key. Endpoint Google Search mengikuti [SearchApi](https://www.searchapi.io/docs/google) dan [Scrapingdog](https://docs.scrapingdog.com/google-search-scraper-api). Proxy mendukung keduanya bila browser memblokir CORS.
+
+Aktifkan **Fallback provider** untuk mencoba provider berurutan setelah gagal. Isi key provider cadangan terlebih dulu; gagal kuota/auth juga mengaktifkan fallback. Hasil mencatat sumber provider. **Refresh hasil** menjalankan ulang keyword di run aktif. Refresh otomatis tidak tersedia.
+
+> API key disimpan terpisah per provider di `localStorage` browser. Jangan gunakan perangkat bersama atau bagikan akses browser yang menyimpan key.
 
 ## Akses dari HP lewat WiFi
 
