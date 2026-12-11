@@ -1,5 +1,11 @@
 # Arsitektur: serPALL
 
+## Metadata peringkat
+- Hasil menyimpan `foundOnPage` dan `meta` (`scanned`, `pageSizes`, `retries`, `confirmed`, `endedEarly`); data lama tetap opsional.
+- `canonicalUrl(link)` menormalkan URL untuk deduplikasi, bukan domain.
+- Error bertipe `empty` berarti halaman pertama tetap kosong setelah retry; bukan fatal.
+- Preferensi konfirmasi ulang tersimpan pada `serp_confirm_missing`.
+
 ## 1. Struktur file
 ```
 serpall/

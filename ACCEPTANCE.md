@@ -1,6 +1,12 @@
 # Kriteria Selesai dan Uji: serPALL
 
 ## Fungsi inti
+- [ ] Halaman kosong diulang 1s/2s; halaman pertama kosong menjadi Error `empty`, halaman berikut kosong tercatat sebagai akhir awal.
+- [ ] Rank menghitung URL unik valid; nomor halaman adalah halaman API; hasil di atas depth diabaikan.
+- [ ] Hasil menyimpan metadata pemindaian, retry, konfirmasi, halaman; run lama tetap dimuat.
+- [ ] Konfirmasi ulang aktif default dan hanya untuk keyword sebelumnya ditemukan pada depth sama; permintaan tambahan dilaporkan.
+- [ ] Label/filter Tidak stabil menggunakan lima run terakhir, mengabaikan Error.
+- [ ] CSV memuat `halaman_api`, `dipindai`, `tidak_stabil`.
 - [ ] Domain + keyword + region menghasilkan rank, halaman, URL, dan kompetitor #1 yang benar.
 - [ ] `https://www.contoh.com/artikel/` dinormalisasi menjadi `contoh.com`.
 - [ ] Subdomain (`blog.contoh.com`) dianggap cocok dengan `contoh.com`.
