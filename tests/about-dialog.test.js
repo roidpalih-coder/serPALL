@@ -57,9 +57,24 @@ async function main() {
     await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
-    await sleep(700);
+    for (let i = 0; i < 20 && !await evaluate(`Boolean(document.getElementById('apiKeyLinksList') && document.getElementById('aboutBtn'))`); i++) await sleep(100);
 
-    assert.equal(await evaluate(`!document.getElementById('toggleSidebarBtn') && Array.from(document.querySelectorAll('header button')).map(b => b.id).sort().join(',') === 'aboutBtn,themeToggleBtn'`), true);
+    assert.equal(await evaluate(`!document.getElementById('toggleSidebarBtn')`), true);
+    const keyLinks = await evaluate(`Array.from(document.querySelectorAll('#apiKeyLinksList a')).map(a => [a.textContent.trim().replace(' (membuka tab baru)', ''), a.href, a.target, a.rel, a.querySelector('.sr-only').textContent])`);
+    assert.deepEqual(keyLinks, [
+      ['Serper.dev', 'https://serper.dev/api-keys', '_blank', 'noopener noreferrer', ' (membuka tab baru)'],
+      ['SerpApi', 'https://serpapi.com/manage-api-key', '_blank', 'noopener noreferrer', ' (membuka tab baru)']
+    ]);
+    assert.equal(await evaluate(`document.querySelectorAll('#apiKeyLinksList > div').length === 2 && document.querySelectorAll('#apiKeyLinksList a').length === 2`), true);
+    assert.equal(await evaluate(`document.querySelector('#apiKeyLinksList').textContent.includes('Dipilih') && document.querySelector('#apiKeyLinksList').textContent.includes('2.500 query gratis saat daftar')`), true);
+    const colors = await evaluate(`(() => { const link=document.querySelector('#apiKeyLinksList a'); const label=document.querySelector('#apiKeyLinksList span:not(.sr-only)'); const old=document.documentElement.dataset.theme; document.documentElement.dataset.theme='light'; const light=getComputedStyle(link).color; const lightLabel=getComputedStyle(label).color; document.documentElement.dataset.theme='dark'; const dark=getComputedStyle(link).color; document.documentElement.dataset.theme=old; return {light,lightLabel,dark}; })()`);
+    assert.equal(colors.light, 'rgb(0, 0, 0)');
+    assert.equal(colors.lightLabel, 'rgb(107, 107, 107)');
+    assert.equal(colors.dark, 'rgb(255, 255, 255)');
+    await evaluate(`document.getElementById('providerSelect').value='demo'; document.getElementById('providerSelect').dispatchEvent(new Event('change',{bubbles:true}))`);
+    assert.equal(await evaluate(`!document.getElementById('apiKeyGroup').classList.contains('hidden') === false && !document.querySelector('#apiKeyLinksList').textContent.includes('Dipilih')`), true);
+    await evaluate(`document.getElementById('providerSelect').value='serpapi'; document.getElementById('providerSelect').dispatchEvent(new Event('change',{bubbles:true}))`);
+    assert.equal(await evaluate(`document.querySelector('#apiKeyLinksList').innerText.includes('Dipilih') && document.querySelector('#apiKeyLinksList').innerText.indexOf('Dipilih') > document.querySelector('#apiKeyLinksList').innerText.indexOf('SerpApi')`), true);
     const sidebar = await evaluate(`(() => {
       const open = document.getElementById('openSidebarBtn');
       document.getElementById('collapseSidebarBtn').click();

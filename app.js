@@ -11,6 +11,7 @@
     USE_PROXY: 'serp_use_proxy',
     PROVIDER: 'serp_provider',
     FALLBACK: 'serp_fallback',
+    CONFIRM_MISSING: 'serp_confirm_missing',
     FORM: 'serp_form',
     RUNS_PREFIX: 'serp_runs:'
   };
@@ -34,6 +35,11 @@
     searchapi: { label: 'SearchApi' },
     scrapingdog: { label: 'Scrapingdog' }
   };
+  var API_KEY_LINKS = [
+    { id: 'serper', name: 'Serper.dev', keyUrl: 'https://serper.dev/api-keys', note: '2.500 query gratis saat daftar' },
+    { id: 'serpapi', name: 'SerpApi', keyUrl: 'https://serpapi.com/manage-api-key', note: '250 pencarian gratis per bulan' }
+  ];
+  var DEBUG_MODE = typeof window !== 'undefined' && /(?:^|[?&])debug=1(?:&|$)/.test(window.location.search);
   var CREATOR_INFO = {
     name: 'roidpalih-coder',
     links: [
@@ -173,6 +179,20 @@
     } catch (e) {
       return '';
     }
+  }
+
+  function canonicalUrl(link) {
+    try {
+      var url = new URL(link);
+      url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+      url.hash = '';
+      url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+      Array.from(url.searchParams.keys()).forEach(function (key) {
+        if (/^utm_/i.test(key) || /^(gclid|fbclid)$/i.test(key)) url.searchParams.delete(key);
+      });
+      var query = url.searchParams.toString();
+      return url.protocol.toLowerCase() + '//' + url.host.toLowerCase() + url.pathname + (query ? '?' + query : '');
+    } catch (e) { return ''; }
   }
 
   function matchesDomain(urlStr, targetDomain) {
@@ -365,9 +385,14 @@
   }
 
   function demoPage(key, q, gl, hl, page, context) {
+    if (context && context.debugMode && context.debugFault === 'empty-once' && page === Number(context.debugPage || 1) && !context.debugRecovered) {
+      context.debugRecovered = true;
+      return Promise.resolve([]);
+    }
+    if (context && context.debugMode && context.debugFault === 'empty-always' && page === Number(context.debugPage || 2)) return Promise.resolve([]);
     var domain = normalizeDomain((context && context.domain) || 'contoh.com') || 'contoh.com';
     var demoGen = (context && context.demoGen) || 0;
-    var targetRank = computeDemoTargetRank(q, domain, gl, demoGen);
+    var targetRank = context && context.debugMode && context.debugFault === 'overfull' ? 12 : computeDemoTargetRank(q, domain, gl, demoGen);
     var pool = DEMO_COMPETITORS[gl] || DEMO_COMPETITORS.id;
     var slug = encodeURIComponent((q || 'keyword').trim().toLowerCase().replace(/\s+/g, '-'));
     var pageRng = mulberry32(hashString((q || '') + '|' + (gl || 'id') + '|page:' + page));
@@ -383,6 +408,17 @@
         var compHost = pool[compIdx];
         if (compHost === domain) compHost = pool[(compIdx + 1) % pool.length];
         items.push({ link: 'https://www.' + compHost + '/cari/' + slug + '?p=' + absRank, title: q + ' | ' + compHost });
+      }
+    }
+    if (context && context.debugMode) {
+      var fault = context.debugFault;
+      if (fault === 'short') targetRank = 9;
+      if (fault === 'short' && page === 1) items = items.slice(0, 8);
+      if (fault === 'short' && page === 2 && targetRank === 9) items[0] = { link: 'https://www.' + domain + '/artikel/' + slug, title: q + ' - ' + domain };
+      if (fault === 'missing-link' && page === 1) items[0] = { title: 'Tanpa URL' };
+      if (fault === 'duplicate' && page === 2 && context.debugPriorLink) items[0] = { link: context.debugPriorLink.replace(/#.*$/, '') + (context.debugPriorLink.indexOf('?') === -1 ? '?utm_source=test' : '&utm_source=test') };
+      if (fault === 'overfull' && page === 1) {
+        items.push({ link: 'https://overflow.example/result-11' }, { link: 'https://' + domain + '/artikel/' + slug });
       }
     }
     return Promise.resolve(items);
@@ -584,44 +620,90 @@
     // ponytail: Mode Demo memakai jeda 15ms agar 300 kw selesai cepat & tombol Batalkan tetap teruji; API live tetap 500ms.
     var delayMs = opts.delayMs != null ? opts.delayMs : (provider === 'demo' ? 15 : 500);
     var maxPages = Math.max(1, Math.ceil(depth / 10));
+    var organicLimit = 10;
 
     var cumulativeRank = 0;
+    var seenUrls = new Set();
     var top1 = '';
     var madeReq = Boolean(opts.hasMadeRequest);
+    var meta = { scanned: 0, pageSizes: [], retries: 0, confirmed: false, endedEarly: false };
+    var debugRecovered = false;
+    var debugPriorLink = '';
+    var debugFault = DEBUG_MODE ? new URLSearchParams(window.location.search).get('fault') : '';
+    var debugPage = Number(DEBUG_MODE ? new URLSearchParams(window.location.search).get('page') : 1) || 1;
 
     for (var page = 1; page <= maxPages; page++) {
       if (madeReq && delayMs > 0) await sleep(delayMs, signal);
       madeReq = true;
       if (opts.onRequestTick) opts.onRequestTick();
 
-      var items = await fetchPageWithRetry(provider, apiKey, keyword, gl, hl, page, signal, {
+      var context = {
         domain: domain,
         demoGen: demoGen,
-        useProxy: useProxy
-      });
+        useProxy: useProxy,
+        debugMode: DEBUG_MODE && provider === 'demo',
+        debugFault: dom.debugFaultSelect && DEBUG_MODE ? (dom.debugFaultSelect.value || debugFault) : debugFault,
+        debugPage: debugPage,
+        debugRecovered: debugRecovered,
+        debugPriorLink: debugPriorLink
+      };
+      var items = await fetchPageWithRetry(provider, apiKey, keyword, gl, hl, page, signal, context);
+      debugRecovered = context.debugRecovered;
+      if (page === 1 && items[0] && items[0].link) debugPriorLink = items[0].link;
+      var emptyRetries = 0;
+      while (!items.length && emptyRetries < 2) {
+        emptyRetries++;
+        meta.retries++;
+        await sleep(emptyRetries * 1000, signal);
+        madeReq = true;
+        if (opts.onRequestTick) opts.onRequestTick();
+        items = await fetchPageWithRetry(provider, apiKey, keyword, gl, hl, page, signal, context);
+        debugRecovered = context.debugRecovered;
+      }
+      meta.pageSizes.push(items.length);
+      if (page === 1 && items.length > 0 && items.length < 10) organicLimit = items.length;
+
+      if (!items.length) {
+        if (page === 1) {
+          var emptyError = createTypedError('empty', 'Penyedia mengembalikan hasil kosong. Coba ulang beberapa saat lagi.');
+          emptyError.retries = meta.retries;
+          throw emptyError;
+        }
+        meta.endedEarly = true;
+        meta.scanned = cumulativeRank;
+        break;
+      }
 
       if (page === 1 && items.length > 0 && items[0] && items[0].link) {
         top1 = displayHostOf(items[0].link);
       }
 
       for (var i = 0; i < items.length; i++) {
-        cumulativeRank += 1;
         var link = items[i] && items[i].link ? items[i].link : '';
+        if (!link) continue;
+        var canonical = canonicalUrl(link);
+        if (!canonical || seenUrls.has(canonical)) continue;
+        seenUrls.add(canonical);
+        cumulativeRank += 1;
+        if (cumulativeRank > depth) { meta.scanned = depth; break; }
         if (matchesDomain(link, domain)) {
+          meta.scanned = cumulativeRank;
           return {
             keyword: keyword,
             rank: cumulativeRank,
-            page: Math.ceil(cumulativeRank / 10),
+            page: page,
             url: link,
             top1: top1,
             depth: depth,
             source: provider,
+            foundOnPage: page,
+            meta: meta,
             error: null
           };
         }
       }
-
-      if (items.length === 0) break;
+      meta.scanned = Math.min(cumulativeRank, depth);
+      if (cumulativeRank >= depth) break;
     }
 
     return {
@@ -632,8 +714,31 @@
       top1: top1,
       depth: depth,
       source: provider,
+      meta: meta,
       error: null
     };
+  }
+
+  function applyRankStability(runs) {
+    var sourceRuns = Array.isArray(runs) ? runs.slice(0, 5) : [];
+    var map = new Map();
+    sourceRuns.forEach(function (run) {
+      (run.results || []).forEach(function (row) {
+        if (!row.error && !row.pending && !map.has(row.keyword.toLowerCase())) map.set(row.keyword.toLowerCase(), []);
+      });
+    });
+    map.forEach(function (_, keyword) {
+      var sequence = [];
+      sourceRuns.slice().reverse().forEach(function (run) {
+        var row = (run.results || []).find(function (item) { return item.keyword.toLowerCase() === keyword; });
+        if (!row) { sequence.push('-'); return; }
+        if (row.error || row.pending) return;
+        sequence.push(row.rank === null ? '-' : String(row.rank));
+      });
+      var found = sequence.filter(function (rank) { return rank !== '-'; }).map(Number);
+      map.set(keyword, { unstable: sequence.indexOf('-') !== -1 && found.length > 0 || found.length > 1 && Math.max.apply(Math, found) - Math.min.apply(Math, found) >= 10, title: 'Peringkat 5 run terakhir: ' + sequence.join(', ') });
+    });
+    return map;
   }
 
   function getProviderOrder(primary) {
@@ -676,6 +781,7 @@
         failures.push({ provider: provider, error: err });
         queried.push(provider);
         if (err && err.errorType === 'fatal') fatalProviders[provider] = true;
+        if (err && err.errorType === 'empty') break;
       }
     }
     var last = failures.length ? failures[failures.length - 1].error : createTypedError('fatal', 'Tidak ada provider dengan API key yang tersedia.');
@@ -689,12 +795,14 @@
       top1: '',
       depth: opts.depth,
       source: failures.length ? failures[failures.length - 1].provider : opts.provider,
+      foundOnPage: null,
       sources: queried,
       providerFailures: failures.map(function (item) {
         return { provider: item.provider, errorType: item.error.errorType || 'request', message: item.error.message };
       }),
-      errorType: allFatal ? 'fatal' : (lastRecoverable ? lastRecoverable.error.errorType || 'request' : 'request'),
-      error: failures.length > 1
+      errorType: failures.length && failures[failures.length - 1].error.errorType === 'empty' ? 'empty' : allFatal ? 'fatal' : (lastRecoverable ? lastRecoverable.error.errorType || 'request' : 'request'),
+      meta: { retries: failures.reduce(function (sum, item) { return sum + (Number(item.error.retries) || 0); }, 0), scanned: 0, pageSizes: [], confirmed: false, endedEarly: false },
+      error: failures.length > 1 && failures[failures.length - 1].error.errorType !== 'empty'
         ? failures.map(function (item) { return PROVIDERS[item.provider].label + ': ' + item.error.message; }).join(' | ')
         : last.message
     };
@@ -714,7 +822,13 @@
     if (!raw) return [];
     try {
       var parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.map(function (run) {
+        if (Array.isArray(run.results)) run.results.forEach(function (row) {
+          if (!Object.prototype.hasOwnProperty.call(row, 'foundOnPage')) row.foundOnPage = null;
+          if (!row.meta) row.meta = null;
+        });
+        return run;
+      }) : [];
     } catch (e) {
       return [];
     }
@@ -736,12 +850,20 @@
       provider: run.provider,
       sources: Array.isArray(run.sources) ? run.sources.slice() : [],
       fallbackEnabled: Boolean(run.fallbackEnabled),
+      confirmMissing: run.confirmMissing !== false,
       fallbackUsed: Boolean(run.fallbackUsed),
       providerStatus: Object.assign({}, run.providerStatus || {}),
       status: run.status,
       demoGen: run.demoGen || 0,
       pendingKeywords: Array.isArray(run.pendingKeywords) ? run.pendingKeywords.slice() : [],
-      results: Array.isArray(run.results) ? run.results.slice() : []
+      results: Array.isArray(run.results) ? run.results.map(function (row) {
+        return Object.assign({}, row, {
+          foundOnPage: row.foundOnPage,
+          meta: row.meta && typeof row.meta === 'object' ? Object.assign({}, row.meta, { pageSizes: Array.isArray(row.meta.pageSizes) ? row.meta.pageSizes.slice() : [] }) : undefined
+        });
+      }) : [],
+      totalRetries: Number(run.totalRetries) || 0,
+      totalConfirmations: Number(run.totalConfirmations) || 0
     };
 
     if (idx !== -1) runs[idx] = copy;
@@ -794,11 +916,11 @@
       var kLower = row.keyword.toLowerCase();
       var prev = baseByKw[kLower];
 
-      if (row.error || row.pending) {
+        if (row.error || row.pending || prev && prev.error) {
         map.set(kLower, { type: 'none', label: '-', delta: null });
         continue;
       }
-      if (!prev || prev.error) {
+      if (!prev) {
         map.set(kLower, row.rank !== null ? { type: 'new', label: 'Baru', delta: null } : { type: 'same', label: '-', delta: 0 });
         continue;
       }
@@ -950,6 +1072,7 @@
       if (search && row.keyword.toLowerCase().indexOf(search) === -1) return false;
       if (!matchesRankRange(row, rankRange)) return false;
       if (changeType !== 'all') {
+        if (changeType === 'unstable') { if (!row.unstable) return false; return true; }
         var ch = changeMap ? changeMap.get(row.keyword.toLowerCase()) : null;
         if (!ch || ch.type !== changeType) return false;
       }
@@ -1050,7 +1173,7 @@
 
   function buildCsvString(rows, runMeta, changeMap) {
     var dateStr = formatDateCsv((runMeta && runMeta.at) || Date.now());
-    var header = ['keyword', 'posisi', 'perubahan', 'halaman', 'URL', 'kompetitor #1', 'tanggal'];
+    var header = ['keyword', 'posisi', 'perubahan', 'halaman', 'halaman_api', 'dipindai', 'tidak_stabil', 'URL', 'kompetitor #1', 'tanggal'];
     var lines = [header.map(csvCell).join(',')];
 
     for (var i = 0; i < (rows || []).length; i++) {
@@ -1060,11 +1183,13 @@
         : r.pending
         ? 'Menunggu'
         : r.rank === null
-        ? 'Tidak ditemukan di Top ' + r.depth
+        ? r.meta && r.meta.endedEarly ? 'Tidak ditemukan (dipindai sampai #' + r.meta.scanned + ')' : 'Tidak ditemukan di Top ' + r.depth
         : String(r.rank);
       var ch = changeMap ? changeMap.get(r.keyword.toLowerCase()) : null;
-      var pageText = r.page !== null && r.page !== undefined ? String(r.page) : '-';
-      lines.push([r.keyword, posText, ch ? ch.label : '-', pageText, r.url || '', r.top1 || '', dateStr].map(csvCell).join(','));
+      var pageText = r.foundOnPage || (r.rank ? Math.ceil(r.rank / 10) : r.page || '-');
+      var apiPage = r.foundOnPage || (r.rank ? Math.ceil(r.rank / 10) : '-');
+      var scanned = r.meta && r.meta.scanned != null ? r.meta.scanned : '-';
+      lines.push([r.keyword, posText, ch ? ch.label : '-', pageText, apiPage, scanned, r.unstable ? 'ya' : 'tidak', r.url || '', r.top1 || '', dateStr].map(csvCell).join(','));
     }
     return '\uFEFF' + lines.join('\r\n');
   }
@@ -1191,6 +1316,7 @@
     apiKey: '',
     providerKeys: {},
     fallbackEnabled: false,
+    confirmMissing: true,
     useProxy: false,
     proxyAvailable: false,
     proxyChecked: false,
@@ -1225,9 +1351,10 @@
     var ids = [
       'demoModeBadge', 'headerCreditValue', 'aboutBtn', 'openSidebarBtn', 'collapseSidebarBtn',
       'controlSidebar', 'formHeading', 'themeToggleBtn', 'themeIcon', 'themeLabel', 'globalAlertWrap',
+      'apiKeyLinksList', 'debugControls', 'debugFaultSelect',
       'checkForm', 'providerSelect', 'apiKeyGroup', 'apiKeyInput', 'apiKeyErrorMsg',
       'toggleApiKeyVisBtn', 'proxyToggleRow', 'useProxyToggle', 'proxyStatusNote',
-      'serpapiCorsNote', 'fallbackToggle', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
+      'serpapiCorsNote', 'fallbackToggle', 'confirmMissingToggle', 'regionSelect', 'domainInput', 'domainPreview', 'domainErrorMsg',
       'depthSelect', 'keywordsInput', 'keywordCounter', 'keywordMetaInfo', 'keywordErrorMsg',
       'creditEstimateText', 'creditWarningText', 'formErrorMsg', 'startCheckBtn', 'cancelCheckBtn',
       'historyScopeLabel', 'clearHistoryBtn', 'historyList',
@@ -1381,6 +1508,7 @@
     storageSet(STORAGE_KEYS.API_KEY, state.apiKey);
     storageSet(STORAGE_KEYS.USE_PROXY, state.useProxy ? '1' : '0');
     storageSet(STORAGE_KEYS.FALLBACK, state.fallbackEnabled ? '1' : '0');
+    storageSet(STORAGE_KEYS.CONFIRM_MISSING, state.confirmMissing ? '1' : '0');
     storageSet(
       STORAGE_KEYS.FORM,
       JSON.stringify({
@@ -1412,6 +1540,7 @@
     state.apiKey = state.providerKeys[state.provider] || '';
     state.useProxy = storageGet(STORAGE_KEYS.USE_PROXY, '0') === '1';
     state.fallbackEnabled = storageGet(STORAGE_KEYS.FALLBACK, '0') === '1';
+    state.confirmMissing = storageGet(STORAGE_KEYS.CONFIRM_MISSING, '1') !== '0';
 
     var rawForm = storageGet(STORAGE_KEYS.FORM, null);
     if (rawForm) {
@@ -1518,8 +1647,12 @@
     var isDemo = state.provider === 'demo';
 
     dom.providerSelect.value = state.provider;
+    if (dom.debugControls) dom.debugControls.classList.toggle('hidden', !DEBUG_MODE || state.provider !== 'demo');
+    if (dom.debugFaultSelect && DEBUG_MODE) dom.debugFaultSelect.value = new URLSearchParams(window.location.search).get('fault') || '';
+    renderApiKeyLinks();
     dom.apiKeyInput.value = state.apiKey;
     dom.fallbackToggle.checked = state.fallbackEnabled;
+    dom.confirmMissingToggle.checked = state.confirmMissing;
     dom.regionSelect.value = state.region;
     dom.depthSelect.value = String(state.depth);
 
@@ -1619,6 +1752,20 @@
     dom.domainInput.disabled = lock;
     dom.depthSelect.disabled = lock;
     dom.keywordsInput.disabled = lock;
+  }
+
+  function renderApiKeyLinks() {
+    if (!dom.apiKeyLinksList) return;
+    dom.apiKeyLinksList.innerHTML = API_KEY_LINKS.map(function (entry) {
+      var selected = state.provider !== 'demo' && state.provider === entry.id;
+      return '<div class="min-h-[48px] flex items-center justify-between gap-2 border-b border-[var(--rule)]">' +
+        '<div class="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">' +
+        '<a class="min-h-[40px] inline-flex items-center text-[14px] font-medium text-[var(--text)] underline" href="' + esc(entry.keyUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(entry.name) + '<span class="sr-only"> (membuka tab baru)</span></a>' +
+        '<span class="text-[12px] text-[var(--text-2)]">' + esc(entry.note) + '</span>' +
+        '</div>' +
+        (selected ? '<span class="shrink-0 text-[12px] font-semibold text-[var(--text)]">Dipilih</span>' : '') +
+        '</div>';
+    }).join('');
   }
 
   function getRegionParts() {
@@ -1870,20 +2017,29 @@
       );
     }
     if (row.rank === null) {
+      var missingText = row.meta && row.meta.endedEarly ? 'Tidak ditemukan (dipindai sampai #' + row.meta.scanned + ')' : 'Tidak ditemukan di Top ' + row.depth;
       return (
-        '<span class="inline-flex items-center justify-end gap-2 text-[14px] font-medium text-[var(--miss)] whitespace-nowrap">' +
+        '<span class="inline-flex items-center justify-end gap-2 text-[14px] font-medium text-[var(--miss)] whitespace-nowrap" title="' + esc(rankMetaTitle(row)) + '">' +
         '<span class="inline-block w-2 h-2 shrink-0 bg-[var(--miss)]" aria-hidden="true"></span>' +
-        '<span>Tidak ditemukan di Top ' + esc(row.depth) + '</span>' +
+        '<span>' + esc(missingText) + '</span>' +
+        (row.unstable ? '<span class="text-[12px] font-semibold text-[var(--text)]" title="' + esc(row.unstableTitle || '') + '">Tidak stabil</span>' : '') +
         '</span>'
       );
     }
     var colorVar = row.rank <= 10 ? 'var(--top)' : row.rank <= 30 ? 'var(--mid)' : 'var(--low)';
     return (
-      '<span class="inline-flex items-center justify-end gap-2 tabular-nums">' +
+      '<span class="inline-flex items-center justify-end gap-2 tabular-nums" title="' + esc(rankMetaTitle(row)) + '">' +
       '<span class="inline-block w-2 h-2 shrink-0" style="background-color:' + colorVar + '" aria-hidden="true"></span>' +
       '<span class="font-semibold text-[var(--text)]">#' + row.rank + '</span>' +
+      (row.unstable ? '<span class="text-[12px] font-semibold text-[var(--text)]" title="' + esc(row.unstableTitle || '') + '">Tidak stabil</span>' : '') +
       '</span>'
     );
+  }
+
+  function rankMetaTitle(row) {
+    var meta = row.meta || {};
+    var pages = (meta.pageSizes || []).length || row.foundOnPage || (row.rank ? Math.ceil(row.rank / 10) : 0);
+    return 'Dipindai ' + (meta.scanned || 0) + ' hasil dalam ' + pages + ' halaman' + (meta.endedEarly ? ' | Berhenti lebih awal di #' + meta.scanned : '');
   }
 
   function renderChangeCell(ch) {
@@ -1909,7 +2065,8 @@
     var kLower = row.keyword.toLowerCase();
     var ch = changeMap ? changeMap.get(kLower) : null;
     var points = trendMap ? trendMap.get(kLower) : [];
-    var pageHtml = row.page !== null && row.page !== undefined ? String(row.page) : '—';
+    var pageValue = row.foundOnPage || (row.rank ? Math.ceil(row.rank / 10) : row.page || null);
+    var pageHtml = pageValue !== null ? String(pageValue) : '—';
     var sourceLabel = row.source === 'demo' ? 'Demo' : (PROVIDERS[row.source] ? PROVIDERS[row.source].label : row.source || '—');
     var sourceTitle = (row.sources || []).map(function (id) { return PROVIDERS[id] ? PROVIDERS[id].label : id; }).join(' / ');
     var failureTitle = (row.providerFailures || []).map(function (item) {
@@ -1948,12 +2105,51 @@
     var baseline = getCurrentBaselineRun();
     var changeMap = compareRuns(rows, baseline);
     var runsForTrend = getTrendRuns();
+    var stabilityByKeyword = buildStabilityMap(state.currentRun, runsForTrend);
     var trendMap = new Map();
     for (var i = 0; i < rows.length; i++) {
       var kw = rows[i].keyword;
       trendMap.set(kw.toLowerCase(), buildTrend(kw, runsForTrend));
+      var stability = stabilityByKeyword.get(kw.toLowerCase());
+      rows[i].unstable = Boolean(stability && stability.unstable);
+      rows[i].unstableTitle = stability ? stability.title : '';
     }
-    return { changeMap: changeMap, trendMap: trendMap };
+    return { changeMap: changeMap, trendMap: trendMap, stabilityMap: stabilityByKeyword };
+  }
+
+  function buildStabilityMap(currentRun, runs) {
+    var map = new Map();
+    if (!currentRun) return map;
+    var selected = [currentRun].concat((runs || []).filter(function (run) { return run.id !== currentRun.id && run.domain === currentRun.domain && run.gl === currentRun.gl; })).slice(0, 5);
+    var keywords = Object.create(null);
+    selected.forEach(function (run) {
+      (run.results || []).forEach(function (row) {
+        if (!row.error && !row.pending) keywords[row.keyword.toLowerCase()] = true;
+      });
+    });
+    Object.keys(keywords).forEach(function (keyword) {
+      var sequence = [];
+      var found = [];
+      selected.forEach(function (run) {
+        var row = (run.results || []).find(function (item) { return item.keyword.toLowerCase() === keyword; });
+        if (!row) { sequence.push('-'); return; }
+        if (row.error || row.pending) return;
+        sequence.push(row.rank === null ? '-' : String(row.rank));
+        if (row.rank !== null) found.push(row.rank);
+      });
+      var unstable = sequence.indexOf('-') !== -1 && found.length > 0 || found.length > 1 && Math.max.apply(Math, found) - Math.min.apply(Math, found) >= 10;
+      map.set(keyword, { unstable: unstable, title: 'Peringkat 5 run terakhir: ' + sequence.join(', ') });
+    });
+    return map;
+  }
+
+  function updateUnstableRows(run, runs) {
+    var map = buildStabilityMap(run, runs);
+    (run.results || []).forEach(function (row) {
+      var item = map.get(row.keyword.toLowerCase());
+      row.unstable = Boolean(item && item.unstable);
+      row.unstableTitle = item ? item.title : '';
+    });
   }
 
   function getTrendRuns() {
@@ -2043,6 +2239,9 @@
     var runsForTrend = getTrendRuns();
     var trendMap = new Map();
     trendMap.set(keyLower, buildTrend(updatedRow.keyword, runsForTrend));
+    var stability = buildStabilityMap(state.currentRun, runsForTrend).get(keyLower);
+    updatedRow.unstable = Boolean(stability && stability.unstable);
+    updatedRow.unstableTitle = stability ? stability.title : '';
 
     var temp = document.createElement('tbody');
     temp.innerHTML = renderSingleRowHtml(updatedRow, changeMap, trendMap);
@@ -2227,6 +2426,9 @@
     state.providerKeys[provider] = state.apiKey;
     saveFormToStorage();
     var useProxy = provider !== 'demo' && state.proxyAvailable && (provider === 'serpapi' || state.useProxy);
+    var baselineRun = state.currentRun && (mode === 'new' || mode === 'resume') ? getCurrentBaselineRun() : null;
+    var priorByKeyword = Object.create(null);
+    (baselineRun && baselineRun.results || []).forEach(function (row) { priorByKeyword[row.keyword.toLowerCase()] = row; });
 
     if (!isValidDomain(domain)) {
       dom.domainErrorMsg.classList.remove('hidden');
@@ -2276,6 +2478,9 @@
 
     activeFatalAlert = '';
     state.runs = loadRuns(domain, reg.gl);
+    baselineRun = mode === 'new' ? (state.runs.filter(function (run) { return run.depth === depth; })[0] || null) : getCurrentBaselineRun();
+    priorByKeyword = Object.create(null);
+    (baselineRun && baselineRun.results || []).forEach(function (row) { priorByKeyword[row.keyword.toLowerCase()] = row; });
 
     var runObj;
     if (mode === 'new') {
@@ -2290,6 +2495,7 @@
         provider: provider,
         sources: [],
         fallbackEnabled: state.fallbackEnabled,
+        confirmMissing: state.confirmMissing,
         fallbackUsed: false,
         providerStatus: {},
         status: 'sebagian',
@@ -2298,11 +2504,12 @@
         results: []
       };
       state.currentRun = runObj;
-      state.compareRunId = state.runs[0] ? state.runs[0].id : '';
+       state.compareRunId = baselineRun ? baselineRun.id : '';
     } else {
       runObj = state.currentRun;
       runObj.provider = provider;
       runObj.fallbackEnabled = state.fallbackEnabled;
+      runObj.confirmMissing = state.confirmMissing;
       if (mode === 'resume') runObj.depth = depth;
       runObj.at = Date.now();
     }
@@ -2324,6 +2531,8 @@
 
     var startedAt = Date.now();
     var hasMadeRequest = false;
+    runObj.totalRetries = Number(runObj.totalRetries) || 0;
+    runObj.totalConfirmations = Number(runObj.totalConfirmations) || 0;
     var blockedProviders = Object.create(null);
     var fatalStopped = false;
     var aborted = false;
@@ -2374,13 +2583,41 @@
           depth: depth,
           source: provider,
           sources: [provider],
+          errorType: err && err.errorType || 'request',
           error: (err && err.message) || 'Terjadi kesalahan saat mengecek keyword.'
         };
-        if (resultRow.errorType === 'fatal' || err && err.errorType === 'fatal') {
+        if (resultRow.errorType === 'fatal') {
           activeFatalAlert = resultRow.error || err.message;
           fatalStopped = true;
         }
       }
+
+      var retryCountForRow = Number(resultRow.meta && resultRow.meta.retries) || 0;
+      if (!resultRow.error && resultRow.rank === null && state.confirmMissing) {
+        var previous = priorByKeyword[kw.toLowerCase()];
+        var previousDepth = previous && (previous.depth || baselineRun && baselineRun.depth);
+        if (previous && !previous.error && previous.rank !== null && Number(previousDepth) === depth) {
+          runObj.totalConfirmations++;
+          try {
+          var confirmedRow = await checkKeywordWithFallback({
+              provider: provider, providerKeys: providerKeys, fallbackEnabled: state.fallbackEnabled,
+              blockedProviders: blockedProviders, apiKey: apiKey, keyword: kw, domain: domain,
+              gl: reg.gl, hl: reg.hl, depth: depth, demoGen: runObj.demoGen || 0,
+              useProxy: useProxy, proxyAvailable: state.proxyAvailable,
+              signal: state.abortController.signal, hasMadeRequest: hasMadeRequest,
+              onRequestTick: function () { hasMadeRequest = true; }
+            });
+            confirmedRow.meta = confirmedRow.meta || { scanned: 0, pageSizes: [], retries: 0, endedEarly: false };
+            confirmedRow.meta.confirmed = true;
+            retryCountForRow += Number(confirmedRow.meta.retries) || 0;
+            resultRow = confirmedRow;
+          } catch (confirmError) {
+            if (confirmError && confirmError.name === 'AbortError') { aborted = true; break; }
+          }
+        }
+      }
+      if (resultRow.meta) resultRow.meta.retries = retryCountForRow;
+      runObj.totalRetries += retryCountForRow;
 
       if (resultRow.errorType === 'fatal') {
         activeFatalAlert = resultRow.error;
@@ -2405,9 +2642,10 @@
         state.pendingTableRows.shift();
         runObj.pendingKeywords = list.slice(i + 1);
       }
-
-      renderStats();
-      renderDistribution();
+      if ((i + 1) % 5 === 0 || i === list.length - 1) {
+        renderStats();
+        renderDistribution();
+      }
       updateTableRowIncremental(resultRow);
 
       if (fatalStopped) {
@@ -2421,6 +2659,7 @@
     state.isRunning = false;
     state.abortController = null;
     state.pendingTableRows = [];
+    updateUnstableRows(runObj, [runObj].concat(state.runs.filter(function (run) { return run.id !== runObj.id; })));
 
     var hasPending = Array.isArray(runObj.pendingKeywords) && runObj.pendingKeywords.length > 0;
     runObj.status = aborted || fatalStopped || hasPending ? 'sebagian' : 'selesai';
@@ -2432,7 +2671,7 @@
 
     if (fatalStopped) showToast('Pengecekan dihentikan karena error fatal');
     else if (aborted) showToast('Run sebagian disimpan');
-    else showToast('Run disimpan');
+    else showToast('Run disimpan · Percobaan ulang: ' + runObj.totalRetries + ', konfirmasi: ' + runObj.totalConfirmations);
   }
 
   // =========================================================================
@@ -2506,6 +2745,13 @@
       clearFieldErrors();
       saveFormToStorage();
       syncFormUi();
+    });
+    if (dom.debugFaultSelect) dom.debugFaultSelect.addEventListener('change', function () {
+      if (!DEBUG_MODE) return;
+      var url = new URL(window.location.href);
+      if (dom.debugFaultSelect.value) url.searchParams.set('fault', dom.debugFaultSelect.value);
+      else url.searchParams.delete('fault');
+      window.history.replaceState(null, '', url.toString());
     });
 
     dom.apiKeyInput.addEventListener('input', function () {
@@ -2582,6 +2828,10 @@
 
     dom.fallbackToggle.addEventListener('change', function () {
       state.fallbackEnabled = dom.fallbackToggle.checked;
+      saveFormToStorage();
+    });
+    dom.confirmMissingToggle.addEventListener('change', function () {
+      state.confirmMissing = dom.confirmMissingToggle.checked;
       saveFormToStorage();
     });
 
@@ -2773,6 +3023,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       normalizeDomain: normalizeDomain,
+      canonicalUrl: canonicalUrl,
       isValidDomain: isValidDomain,
       hostOf: hostOf,
       displayHostOf: displayHostOf,
@@ -2795,6 +3046,8 @@
       computeDistribution: computeDistribution,
       saveRun: saveRun,
       loadRuns: loadRuns,
+      applyRankStability: applyRankStability,
+      storageSet: storageSet,
       deleteRun: deleteRun,
       clearAllRuns: clearAllRuns,
       compareRuns: compareRuns,

@@ -57,6 +57,17 @@ Klik **Coba Mode Demo** untuk mencoba tanpa API key. Untuk hasil Google nyata, p
 
 ## Provider API
 
+### Diagnostik Mode Demo
+
+Tambahkan `?debug=1` ke URL, pilih **Mode Demo**, lalu pilih gangguan di panel provider. Untuk halaman target gunakan `page=1` atau `page=2` di URL sebelum memuat: `?debug=1&fault=empty-once&page=2`. Gangguan: `empty-once`, `empty-always`, `duplicate`, `short`, `missing-link`, `overfull`. Gunakan kedalaman Top 10 untuk simulasi hasil di luar batas.
+
+### Mendapatkan API key
+
+- [Serper.dev](https://serper.dev/api-keys) — 2.500 query gratis saat daftar.
+- [SerpApi](https://serpapi.com/manage-api-key) — 250 pencarian gratis per bulan.
+
+Halaman penyedia mungkin meminta Anda masuk atau mendaftar terlebih dahulu.
+
 ### Serper.dev
 
 1. Buat akun di [serper.dev](https://serper.dev/).

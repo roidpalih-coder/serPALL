@@ -94,6 +94,8 @@ Aturan:
 
 **Form.** Label 12px di atas input, input berborder 1px `--rule-strong`, radius 2px, tinggi 40px. Error: border `--miss` dan pesan di bawah input.
 
+**Dapatkan API Key.** Judul label 12px `--text-2`; baris tautan setinggi minimal 40px dipisah garis 1px `--rule`. Tautan monokrom bergaris bawah, keterangan dan penanda provider terpilih berupa teks, tanpa kartu/ikon.
+
 **Dialog konfirmasi.** Dibuat sendiri; panel putih berborder 2px `--rule-strong`, tombol utama hitam. Tanpa `alert()` / `confirm()`.
 
 **Toast.** Pojok kanan bawah, latar `--text`, teks `--bg`, hilang sendiri setelah 4 detik.

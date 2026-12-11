@@ -1,6 +1,12 @@
 # Kriteria Selesai dan Uji: serPALL
 
 ## Fungsi inti
+- [ ] Halaman kosong diulang 1s/2s; halaman pertama kosong menjadi Error `empty`, halaman berikut kosong tercatat sebagai akhir awal.
+- [ ] Rank menghitung URL unik valid; nomor halaman adalah halaman API; hasil di atas depth diabaikan.
+- [ ] Hasil menyimpan metadata pemindaian, retry, konfirmasi, halaman; run lama tetap dimuat.
+- [ ] Konfirmasi ulang aktif default dan hanya untuk keyword sebelumnya ditemukan pada depth sama; permintaan tambahan dilaporkan.
+- [ ] Label/filter Tidak stabil menggunakan lima run terakhir, mengabaikan Error.
+- [ ] CSV memuat `halaman_api`, `dipindai`, `tidak_stabil`.
 - [ ] Domain + keyword + region menghasilkan rank, halaman, URL, dan kompetitor #1 yang benar.
 - [ ] `https://www.contoh.com/artikel/` dinormalisasi menjadi `contoh.com`.
 - [ ] Subdomain (`blog.contoh.com`) dianggap cocok dengan `contoh.com`.
@@ -57,6 +63,9 @@
 - [ ] Tidak ada error di console pada Mode Demo.
 - [ ] Aplikasi tetap berjalan jika localStorage tidak tersedia.
 - [ ] README menjelaskan cara mendapat API key Serper.dev, cara menjalankan lokal, dan catatan CORS SerpApi.
+- [ ] Blok Dapatkan API Key menampilkan Serper.dev dan SerpApi dengan URL, target tab baru, rel, teks sr-only, dan catatan.
+- [ ] Blok tetap tampil pada Mode Demo; label Dipilih mengikuti provider dan hilang untuk Demo.
+- [ ] Tautan dan label lolos escaping, fokus terlihat, tema terang/gelap dan lebar mobile/desktop berfungsi.
 - [ ] Provider SearchApi dan Scrapingdog meneruskan query, locale, halaman, key; hasil organik konsisten.
 - [ ] Key terpisah per provider; migrasi mempertahankan key lama dan riwayat run.
 - [ ] Fallback aktif mencoba provider berkey saat provider sebelumnya gagal; atribusi tampil di tabel/riwayat.

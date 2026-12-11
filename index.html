@@ -253,6 +253,14 @@
                 <option value="scrapingdog">Scrapingdog</option>
                 <option value="demo">Mode Demo</option>
               </select>
+              <div id="debugControls" class="hidden mt-2 text-[12px] text-[var(--text-2)]">
+                <label for="debugFaultSelect">Gangguan simulasi</label>
+                <select id="debugFaultSelect" class="ctrl ml-2 h-[32px]">
+                  <option value="">Tidak ada</option><option value="empty-once">Kosong sesaat</option>
+                  <option value="empty-always">Kosong terus</option><option value="duplicate">URL duplikat</option>
+                  <option value="short">8 hasil</option><option value="missing-link">Tanpa link</option><option value="overfull">Lebih dari 10</option>
+                </select>
+              </div>
             </div>
 
             <!-- API Key & Proxy Toggle (hidden in Mode Demo) -->
@@ -297,11 +305,22 @@
                 <input id="fallbackToggle" type="checkbox" class="w-4 h-4 accent-[var(--text)] cursor-pointer" />
               </label>
               <p class="text-[12px] text-[var(--text-2)]">Beralih hanya jika provider utama gagal; isi API key provider cadangan.</p>
+              <label for="confirmMissingToggle" class="flex items-center justify-between gap-2 min-h-[40px] cursor-pointer border-t border-[var(--rule)] pt-2">
+                <span class="text-[14px] font-medium">Konfirmasi ulang jika hilang</span>
+                <input id="confirmMissingToggle" type="checkbox" class="w-4 h-4 accent-[var(--text)] cursor-pointer" checked />
+              </label>
 
               <div id="serpapiCorsNote" class="hidden p-2 border border-[var(--mid)] bg-[var(--bg)] text-[12px] text-[var(--text)]">
                 SerpApi umumnya diblokir CORS jika dipanggil langsung dari browser. Gunakan toggle Lewat proxy saat di-deploy ke Vercel.
               </div>
             </div>
+
+            <!-- Tautan pendaftaran API Key -->
+            <section aria-labelledby="apiKeyLinksHeading" class="pt-2 border-t border-[var(--rule)] space-y-2">
+              <h3 id="apiKeyLinksHeading" class="text-[12px] font-medium text-[var(--text-2)]">Dapatkan API Key</h3>
+              <div id="apiKeyLinksList" class="border-t border-[var(--rule)]"></div>
+              <p class="text-[12px] text-[var(--text-2)]">Halaman ini mungkin meminta Anda masuk atau mendaftar dulu.</p>
+            </section>
 
             <!-- Region -->
             <div>
@@ -366,6 +385,7 @@
                 <span class="text-[var(--text-2)]">Estimasi kredit</span>
                 <span id="creditEstimateText" class="font-semibold tabular-nums text-right">Maksimal 0 kredit</span>
               </div>
+              <p class="text-[12px] text-[var(--text-2)]">Belum termasuk percobaan ulang dan konfirmasi.</p>
               <p id="creditWarningText" class="hidden text-[12px] font-medium text-[var(--mid)]">
                 Estimasi di atas 1.000 kredit. Konfirmasi akan diminta sebelum memulai.
               </p>
@@ -571,7 +591,8 @@
               <div class="w-[calc(50%-4px)] sm:w-auto">
                 <label for="changeFilterSelect" class="sr-only">Filter perubahan</label>
                 <select id="changeFilterSelect" class="w-full sm:w-auto h-[40px] px-2 text-[14px] ctrl">
-                  <option value="all">Semua perubahan</option>
+                <option value="all">Semua perubahan</option>
+                  <option value="unstable">Tidak stabil</option>
                   <option value="up">Naik</option>
                   <option value="down">Turun</option>
                   <option value="new">Baru</option>
