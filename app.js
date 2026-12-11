@@ -2642,8 +2642,10 @@
         state.pendingTableRows.shift();
         runObj.pendingKeywords = list.slice(i + 1);
       }
-      renderStats();
-      renderDistribution();
+      if ((i + 1) % 5 === 0 || i === list.length - 1) {
+        renderStats();
+        renderDistribution();
+      }
       updateTableRowIncremental(resultRow);
 
       if (fatalStopped) {
