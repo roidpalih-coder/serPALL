@@ -686,7 +686,7 @@
         seenUrls.add(canonical);
         cumulativeRank += 1;
         if (cumulativeRank > depth) { meta.scanned = depth; break; }
-        if (matchesDomain(link, domain)) {
+        if (matchesDomain(link, domain) && (!opts.targetUrl || canonicalUrl(link) === canonicalUrl(opts.targetUrl))) {
           meta.scanned = cumulativeRank;
           return {
             keyword: keyword,
@@ -3059,6 +3059,13 @@
       renderSparkline: renderSparkline,
       storageGet: storageGet,
       storageSet: storageSet
+    };
+  }
+  if (typeof globalScope !== 'undefined' && globalScope) {
+    globalScope.serPALL = {
+      checkKeywordWithFallback: checkKeywordWithFallback,
+      estimateCredits: estimateCredits,
+      canonicalUrl: canonicalUrl
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

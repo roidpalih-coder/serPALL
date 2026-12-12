@@ -1,5 +1,15 @@
 # Menjalankan serPALL: Lokal, WiFi, dan Vercel
 
+## Ruang Artikel (tahap awal)
+- Profil AI dipanggil langsung dari browser. CORS atau izin akses jaringan lokal dapat memblokir provider; 9router harus mengizinkan CORS. URL contoh lokal belum diverifikasi dokumentasinya.
+- Artikel disimpan pada IndexedDB per browser dan per alamat. Jangan gunakan key API pada perangkat bersama; fitur backup penuh belum tersedia.
+- `api/fetch-page.js` menerima host `grosirmesin.com` saja secara default; atur `REFERENCE_ALLOWED_HOSTS` sebagai daftar dipisah koma. Endpoint membatasi redirect, 1 MB, 8 detik. Host custom harus dipercaya.
+- Pratinjau URL artikel terbit memakai allowlist terpisah `PUBLICATION_PREVIEW_HOSTS` (host dipisah koma). Isi hanya domain publik yang dipercaya; tanpa konfigurasi kembali ke `grosirmesin.com`.
+- Untuk pengembangan lokal dengan fungsi fetch-page, jalankan runtime serverless lokal (misalnya Vercel CLI); server statis saja tidak menyediakan `/api/fetch-page`.
+- Nama produk PALL Suite; modul lama serPALL tetap tersedia. TulisPALL/UnikPALL menyimpan proyek per browser. Cek SERP terbit memakai key serPALL yang sudah ada; tidak ada kredensial WordPress.
+- Proxy checker hanya bekerja setelah `ARTICLE_PLAGIARISM_HOSTS` diset pada Vercel ke host resmi vendor; request JSON dibentuk dari nama field yang diberikan pengguna. Cocokkan skema payload/token dengan dokumentasi vendor sebelum mengaktifkan.
+- Generate gambar memakai `/images/generations` OpenAI-compatible dari browser. URL gambar hasil provider dapat memerlukan CORS untuk diunduh; respons `b64_json` lebih andal.
+
 serPALL adalah situs statis (HTML + JS). Tidak ada server, database, atau build step, jadi bisa dijalankan di tiga tempat berikut.
 
 ## Ringkasan: apakah bisa jalan?

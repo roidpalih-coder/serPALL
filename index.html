@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>serPALL</title>
+  <title>PALL Suite</title>
   <script>
     (function () {
       try {
@@ -182,7 +182,7 @@
   <header class="sticky top-0 z-30 bg-[var(--bg)] border-b-2 border-[var(--rule-strong)]">
     <div class="max-w-[1440px] mx-auto px-4 lg:px-8 min-h-[56px] py-2 flex items-center justify-between gap-4">
       <div class="flex items-baseline gap-4 min-w-0">
-        <h1 class="text-[20px] font-bold tracking-normal text-[var(--text)] shrink-0">serPALL</h1>
+        <div class="shrink-0"><h1 class="text-[20px] font-bold tracking-normal text-[var(--text)]">PALL Suite</h1><span class="text-[11px] text-[var(--text-2)]">serPALL · modul SERP</span></div>
         <span class="hidden md:inline text-[12px] font-medium text-[var(--text-2)] truncate">
           Pantau peringkat Google per keyword.
         </span>
@@ -217,11 +217,18 @@
     </div>
   </header>
 
+  <nav class="max-w-[1440px] mx-auto px-4 lg:px-8 pt-4 flex flex-wrap gap-2" aria-label="Ruang kerja">
+    <button type="button" class="workspace-tab min-h-[40px] px-4 btn-secondary" data-workspace="serp" aria-pressed="true">serPALL</button>
+    <button type="button" class="workspace-tab min-h-[40px] px-4 btn-secondary" data-workspace="articles" aria-pressed="false">TulisPALL</button>
+    <button type="button" class="workspace-tab min-h-[40px] px-4 btn-secondary" data-workspace="plagiarism" aria-pressed="false">UnikPALL</button>
+    <button type="button" class="workspace-tab min-h-[40px] px-4 btn-secondary" data-workspace="publish" aria-pressed="false">Terbit &amp; SERP</button>
+  </nav>
+
   <!-- Global Alerts (Storage / Fatal API Error) -->
   <div id="globalAlertWrap" class="hidden max-w-[1440px] mx-auto px-4 lg:px-8 pt-4 space-y-2" aria-live="polite"></div>
 
   <!-- Main Workspace -->
-  <div class="max-w-[1440px] mx-auto px-4 lg:px-8 py-6">
+  <div id="serpWorkspace" class="max-w-[1440px] mx-auto px-4 lg:px-8 py-6">
     <div class="flex flex-col lg:flex-row lg:items-start gap-6">
       <!-- Left Collapsible Sticky Sidebar (320px on desktop) -->
       <aside
@@ -712,6 +719,128 @@
     </div>
   </div>
 
+  <main id="articleWorkspace" class="hidden max-w-[1440px] mx-auto px-4 lg:px-8 py-6 space-y-4" aria-labelledby="articleHeading">
+    <h1 id="articleHeading" class="text-2xl font-semibold">Artikel SEO</h1>
+    <p id="articleStorageNotice" class="text-sm text-[var(--text-2)]" role="status">Data artikel tersimpan di browser ini. Jangan gunakan API key pada perangkat bersama.</p>
+    <section class="p-4 space-y-3 border border-[var(--rule)]" aria-labelledby="importHeading">
+      <h2 id="importHeading" class="text-lg font-semibold">Impor atau input manual</h2>
+      <label class="block text-sm" for="articleCsv">CSV dari Google Sheets</label><input id="articleCsv" type="file" accept=".csv,text/csv" class="min-h-[40px] max-w-full" />
+      <p id="articleImportMessage" class="text-sm" role="status"></p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="text-sm">Keyword<input id="manualKeyword" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Web<input id="manualWeb" value="grosirmesin.com" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Mode<select id="manualMode" class="ctrl w-full min-h-[40px] px-2 block"><option>on-page</option><option>backlink</option></select></label>
+        <label class="text-sm">Headline<input id="manualHeadline" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Tautan internal 1<input id="manualInternal1" type="url" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Tautan internal 2<input id="manualInternal2" type="url" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Outbound link 1<input id="manualOutbound1" type="url" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Outbound link 2<input id="manualOutbound2" type="url" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">SEO title<input id="manualSeoTitle" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Meta description<input id="manualMetaDescription" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm sm:col-span-2">Tags SEO, pisahkan koma<input id="manualTags" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm sm:col-span-2">Teks referensi<textarea id="manualReference" class="ctrl w-full min-h-[80px] p-2"></textarea></label>
+      </div>
+      <button id="addManualArticle" class="min-h-[40px] px-4 btn-primary" type="button">Tambah artikel</button>
+    </section>
+    <section class="p-4 space-y-3 border border-[var(--rule)]" aria-labelledby="providerHeading">
+      <h2 id="providerHeading" class="text-lg font-semibold">Profil AI</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="text-sm">Preset<select id="aiProfilePreset" class="ctrl w-full min-h-[40px] px-2 block"><option value="9router">9router lokal</option><option value="custom">OpenAI-compatible kustom</option></select></label>
+        <label class="text-sm">Nama<input id="aiProfileName" value="9router lokal" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Base URL<input id="aiBaseUrl" value="http://localhost:20128/v1" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">API key<input id="aiApiKey" type="password" autocomplete="off" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Model<input id="aiModel" class="ctrl w-full min-h-[40px] px-2 block" /></label>
+        <label class="text-sm">Mode panggilan<select id="aiProxyMode" class="ctrl w-full min-h-[40px] px-2 block"><option value="direct">Langsung dari browser</option><option value="proxy" disabled>Lewat proxy publik (belum aktif)</option></select></label>
+      </div>
+      <button id="saveAiProfile" type="button" class="min-h-[40px] px-4 btn-secondary">Simpan profil</button>
+      <button id="loadAiModels" type="button" class="min-h-[40px] px-4 btn-secondary">Ambil daftar model</button>
+      <button id="testAiConnection" type="button" class="min-h-[40px] px-4 btn-secondary">Tes koneksi</button>
+      <p id="aiProfileMessage" class="text-sm" role="status"></p>
+    </section>
+    <section class="p-4 space-y-3 border border-[var(--rule)]" aria-labelledby="promptHeading">
+      <h2 id="promptHeading" class="text-lg font-semibold">Template prompt</h2>
+      <p class="text-sm text-[var(--text-2)]">Prompt resmi dimuat otomatis dari folder prompts/. Ubah kolom hanya jika ingin override lokal.</p>
+      <label class="block text-sm">Prompt On-Page<textarea id="onPageTemplate" class="ctrl block w-full min-h-[120px] p-2"></textarea></label>
+      <label class="block text-sm">Prompt Backlink<textarea id="backlinkTemplate" class="ctrl block w-full min-h-[120px] p-2"></textarea></label>
+    </section>
+    <section class="p-4 space-y-3 border border-[var(--rule)]" aria-labelledby="webpHeading">
+      <h2 id="webpHeading" class="text-lg font-semibold">Konversi WebP</h2>
+      <details><summary class="min-h-[40px] cursor-pointer py-2">Profil generator gambar (OpenAI-compatible)</summary><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+        <label class="text-sm">Base URL<input id="imageBaseUrl" class="ctrl block w-full min-h-[40px] px-2" placeholder="https://provider.example/v1" /></label>
+        <label class="text-sm">API key<input id="imageApiKey" type="password" autocomplete="off" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="text-sm">Model<input id="imageModel" class="ctrl block w-full min-h-[40px] px-2" placeholder="Model gambar" /></label>
+        <label class="text-sm">Deskripsi gambar<input id="imagePrompt" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <button id="saveImageProfile" type="button" class="min-h-[40px] px-4 btn-secondary">Simpan profil gambar</button><button id="generateImage" type="button" class="min-h-[40px] px-4 btn-secondary">Buat gambar</button>
+      </div><p id="imageMessage" role="status" class="text-sm"></p></details>
+      <p class="text-sm text-[var(--text-2)]">JPG, PNG, WebP · maksimal 10 berkas, 10 MB per berkas. Canvas menghapus metadata EXIF; watermark sumber tidak dihapus.</p>
+      <label for="webpFiles" class="text-sm">Pilih gambar</label><input id="webpFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple class="block min-h-[40px] max-w-full" />
+      <div id="webpDropZone" tabindex="0" class="border border-dashed border-[var(--rule-strong)] p-4 text-sm">Seret gambar ke area ini atau tempel gambar dari clipboard.</div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label class="text-sm">Lebar<input id="webpWidth" type="number" value="800" min="1" max="4096" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="text-sm">Tinggi<input id="webpHeight" type="number" value="600" min="1" max="4096" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="text-sm">Kualitas <input id="webpQuality" type="number" value="0.82" min="0.5" max="1" step="0.01" class="ctrl block w-full min-h-[40px] px-2" /></label>
+      </div>
+      <label class="text-sm">Mode <select id="webpMode" class="ctrl min-h-[40px] px-2"><option value="cover">Potong menutupi (cover)</option><option value="contain">Muat penuh (contain)</option></select></label><label class="text-sm">Warna latar contain<input id="webpBackground" type="color" value="#ffffff" class="ctrl block min-h-[40px] w-20" /></label>
+      <label class="text-sm">Kaitkan ke artikel<select id="webpArticleSelect" class="ctrl min-h-[40px] px-2"><option value="">Mandiri</option></select></label>
+      <label class="text-sm">Slot gambar<select id="webpSlot" class="ctrl min-h-[40px] px-2"><option value="featured">Featured image</option><option value="1">[Gambar 1]</option><option value="2">[Gambar 2]</option><option value="3">[Gambar 3]</option><option value="4">[Gambar 4]</option><option value="5">[Gambar 5]</option></select></label>
+      <button id="convertWebp" type="button" class="min-h-[40px] px-4 btn-primary">Konversi</button><button id="cancelWebp" type="button" class="min-h-[40px] px-4 btn-secondary" disabled>Batalkan</button><button id="downloadAllWebp" type="button" class="min-h-[40px] px-4 btn-secondary">Unduh semua</button><p id="webpMessage" role="status" class="text-sm"></p>
+      <div id="webpResults" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+    <section class="p-4 space-y-3 border border-[var(--rule)]" aria-labelledby="articleListHeading">
+      <div class="flex flex-wrap items-center justify-between gap-2"><h2 id="articleListHeading" class="text-lg font-semibold">Antrean artikel</h2><div class="flex flex-wrap gap-2"><label class="inline-flex min-h-[40px] items-center px-3 btn-secondary">Impor backup<input id="importArticles" type="file" accept="application/json,.json" class="sr-only" /></label><button id="exportArticles" type="button" class="min-h-[40px] px-4 btn-secondary">Ekspor backup</button><button id="exportArticleCsv" type="button" class="min-h-[40px] px-4 btn-secondary">Ekspor hasil CSV</button><button id="downloadArticleHtml" type="button" class="min-h-[40px] px-4 btn-secondary">Unduh HTML</button><label class="text-sm">Paralel<input id="articleConcurrency" type="number" min="1" max="4" value="2" class="ctrl block min-h-[40px] w-20 px-2" /></label><button id="generateQueue" type="button" class="min-h-[40px] px-4 btn-primary">Buat antrean</button><button id="cancelQueue" type="button" class="min-h-[40px] px-4 btn-secondary">Batalkan</button><button id="retryFailed" type="button" class="min-h-[40px] px-4 btn-secondary">Ulangi gagal</button></div></div>
+      <div id="articleList" class="space-y-3"></div>
+    </section>
+  </main>
+  <main id="nextWorkspace" class="hidden max-w-[1440px] mx-auto px-4 lg:px-8 py-6 space-y-4" aria-live="polite">
+    <h1 id="nextWorkspaceHeading" class="text-2xl font-semibold"></h1>
+    <section id="plagiarismPanel" class="hidden p-4 border border-[var(--rule)] space-y-3" aria-labelledby="plagiarismTitle">
+      <h2 id="plagiarismTitle" class="text-lg font-semibold">Pemeriksaan lokal</h2>
+      <label for="plagiarismArticle" class="block text-sm">Artikel</label><select id="plagiarismArticle" class="ctrl min-h-[40px] px-2 w-full"></select>
+      <label for="plagiarismThreshold" class="block text-sm">Ambang kemiripan perlu ditinjau (%)</label><input id="plagiarismThreshold" type="number" min="0" max="100" value="10" class="ctrl min-h-[40px] px-2 w-32" />
+      <button id="runLocalPlagiarism" type="button" class="min-h-[40px] px-4 btn-primary">Cek kemiripan lokal</button>
+      <button id="aiRewriteSelected" type="button" class="min-h-[40px] px-4 btn-secondary">Tinjau & tulis ulang dengan AI</button>
+      <p id="aiRewriteNotice" role="status" class="text-sm"></p>
+      <p id="plagiarismResult" role="status" class="text-sm"></p>
+      <p class="text-sm text-[var(--text-2)]">Cek lokal menghitung n-gram lima kata terhadap referensi dan artikel lain di antrean. Hasil bukan pemeriksaan internet menyeluruh.</p>
+      <fieldset class="space-y-2 border-t border-[var(--rule)] pt-3"><legend class="font-semibold">Adapter eksternal generik</legend>
+        <p class="text-sm text-[var(--text-2)]">Isi endpoint, pemetaan field, host allowlist Vercel, serta format body sesuai dokumentasi resmi. Tidak ada endpoint preset rekaan.</p>
+        <label class="block text-sm">Nama profil<input id="plagiarismProfileName" class="ctrl block min-h-[40px] px-2 w-full" placeholder="Contoh: SmallSEOTools Pro" /></label>
+        <label class="block text-sm">Base URL<input id="plagiarismBaseUrl" class="ctrl block min-h-[40px] px-2 w-full" placeholder="Diisi dari dokumentasi resmi" /></label>
+        <label class="block text-sm">Token<input id="plagiarismToken" type="password" autocomplete="off" class="ctrl block min-h-[40px] px-2 w-full" /></label>
+        <label class="block text-sm">Nama field teks<input id="plagiarismTextField" class="ctrl block min-h-[40px] px-2 w-full" placeholder="Sesuai dokumentasi resmi" /></label>
+        <label class="block text-sm">Nama field token<input id="plagiarismTokenField" class="ctrl block min-h-[40px] px-2 w-full" placeholder="Opsional" /></label>
+        <label class="block text-sm">Nama field exclude URLs<input id="plagiarismExcludeField" class="ctrl block min-h-[40px] px-2 w-full" placeholder="Opsional, sesuai dokumentasi" /></label>
+        <label class="block text-sm">Pemetaan JSON hasil<textarea id="plagiarismResponseMap" class="ctrl block min-h-[80px] px-2 w-full" placeholder='{"unique":"...","plagiarism":"...","exact":"..."}'></textarea></label>
+        <label class="block text-sm">Artikel pembanding<input id="plagiarismExcludeUrls" class="ctrl block min-h-[40px] px-2 w-full" placeholder="URL dipisah koma, opsional" /></label>
+        <button id="savePlagiarismProfile" type="button" class="min-h-[40px] px-4 btn-secondary">Simpan konfigurasi</button><p id="plagiarismProfileMessage" role="status" class="text-sm"></p>
+        <button id="runExternalPlagiarism" type="button" class="min-h-[40px] px-4 btn-secondary">Jalankan checker eksternal</button><p id="externalPlagiarismResult" role="status" class="text-sm"></p>
+      </fieldset>
+    </section>
+    <section id="publishPanel" class="hidden p-4 border border-[var(--rule)] space-y-3" aria-labelledby="publishHeading">
+      <h2 id="publishHeading" class="text-lg font-semibold">Terbit manual &amp; cek SERP</h2>
+      <p class="text-sm text-[var(--text-2)]">Catat artikel yang sudah terbit. Pratinjau dimuat hanya saat diminta; SERP tidak diperbarui otomatis.</p>
+      <form id="publishedEntryForm" class="space-y-3 border border-[var(--rule)] p-3" aria-labelledby="publishedEntryHeading">
+        <h3 id="publishedEntryHeading" class="font-semibold">Tambah data publikasi</h3>
+        <label class="block text-sm">Judul artikel<input id="publishedTitle" required class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="block text-sm">URL artikel terbit<input id="publishedUrl" type="url" required placeholder="https://contoh.id/artikel/" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="block text-sm">Keyword artikel<input id="publishedKeyword" required class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <label class="block text-sm">Jumlah kata<input id="publishedWordCount" type="number" min="0" class="ctrl block w-full min-h-[40px] px-2" /></label>
+        <button id="previewPublishedUrl" type="button" class="min-h-[40px] px-4 btn-secondary">Muat pratinjau artikel (opsional)</button>
+        <label class="block text-sm">Isi artikel / teks pratinjau<textarea id="publishedContent" class="ctrl block w-full min-h-[120px] p-2" placeholder="Dapat diedit atau ditempel manual"></textarea></label>
+        <p id="publishedPreviewStatus" role="status" class="text-sm"></p>
+        <button id="savePublishedRecord" type="submit" class="min-h-[40px] px-4 btn-primary">Simpan data publikasi manual</button>
+        <button id="cancelPublishedEdit" type="button" class="min-h-[40px] px-4 btn-secondary">Batal edit</button>
+      </form>
+      <p class="text-sm">SERP memakai provider/key lama dari serPALL. Pemeriksaan hanya berjalan saat tombol refresh ditekan.</p>
+      <label class="block text-sm">Kedalaman cek<select id="publishDepth" class="ctrl min-h-[40px] px-2 block"><option value="10">Top 10</option><option value="30">Top 30</option><option value="50">Top 50</option><option value="100" selected>Top 100</option></select></label>
+      <label class="block text-sm">Keyword dari data tersimpan<select id="publishedKeywordSelect" class="ctrl min-h-[40px] px-2 block w-full"></select></label>
+      <button id="checkPublishedArticles" type="button" class="min-h-[40px] px-4 btn-primary">Refresh SERP terpilih</button><p id="publishMessage" role="status" class="text-sm"></p>
+      <h3 class="font-semibold">Website terbit</h3><div id="publishedRecords" class="space-y-3"></div>
+      <div id="publishList" class="space-y-3"></div>
+      <button id="exportPublishCsv" type="button" class="min-h-[40px] px-4 btn-secondary">Ekspor hasil CSV</button>
+    </section>
+  </main>
+
   <!-- Custom Confirmation Dialog -->
   <div
     id="confirmModal"
@@ -760,6 +889,8 @@
   <!-- Toast Notification -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none" aria-live="polite"></div>
 
+  <script src="article-core.js"></script>
   <script src="app.js"></script>
+  <script src="article-workspace.js"></script>
 </body>
 </html>

@@ -19,6 +19,9 @@ async function main() {
     assert.equal(ranked.page, 2);
     assert.equal(ranked.foundOnPage, 2);
     assert.equal(ranked.meta.scanned, 11);
+    pageCalls = [];
+    const exactTarget = await app.checkKeyword({ provider: 'searchapi', apiKey: 'test', keyword: 'query', domain: 'target.example', targetUrl: 'https://target.example/not-ranked', gl: 'id', hl: 'id', depth: 20, delayMs: 0 });
+    assert.equal(exactTarget.rank, null, 'target URL mismatch must not count as indexed');
     assert.deepEqual(pageCalls, [1, 2]);
 
     global.fetch = async (input) => {

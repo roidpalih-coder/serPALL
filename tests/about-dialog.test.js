@@ -5,16 +5,17 @@ const http = require('node:http');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const port = 18767;
-const cdpPort = 19231;
+const port = 18767 + process.pid % 1000;
+const cdpPort = 19231 + process.pid % 1000;
 const profile = path.join(process.env.TEMP, 'serpall-about-' + Date.now());
-const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
   const server = http.createServer((req, res) => {
     const requested = decodeURIComponent((req.url || '/').split('?')[0]);
-    const file = path.join(root, requested === '/' ? 'index.html' : requested.slice(1));
+    const file = path.resolve(root, requested === '/' ? 'index.html' : requested.slice(1));
+    if (!file.startsWith(root + path.sep) && file !== root) { res.writeHead(403); res.end(); return; }
     try {
       const content = fs.readFileSync(file);
       res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'application/javascript' : 'text/html' });
@@ -57,10 +58,10 @@ async function main() {
     await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
-    for (let i = 0; i < 20 && !await evaluate(`Boolean(document.getElementById('apiKeyLinksList') && document.getElementById('aboutBtn'))`); i++) await sleep(100);
+    for (let i = 0; i < 80 && !await evaluate(`Boolean(document.querySelectorAll('#apiKeyLinksList a').length === 2)`); i++) await sleep(100);
 
     assert.equal(await evaluate(`!document.getElementById('toggleSidebarBtn')`), true);
-    const keyLinks = await evaluate(`Array.from(document.querySelectorAll('#apiKeyLinksList a')).map(a => [a.textContent.trim().replace(' (membuka tab baru)', ''), a.href, a.target, a.rel, a.querySelector('.sr-only').textContent])`);
+    const keyLinks = await evaluate(`Array.from(document.querySelectorAll('#apiKeyLinksList a')).map(a => [a.textContent.trim().replace(' (membuka tab baru)', ''), a.href, a.target, a.rel, a.querySelector('.sr-only') && a.querySelector('.sr-only').textContent])`);
     assert.deepEqual(keyLinks, [
       ['Serper.dev', 'https://serper.dev/api-keys', '_blank', 'noopener noreferrer', ' (membuka tab baru)'],
       ['SerpApi', 'https://serpapi.com/manage-api-key', '_blank', 'noopener noreferrer', ' (membuka tab baru)']

@@ -1,5 +1,15 @@
 # Arsitektur: serPALL
 
+Nama produk: PALL Suite. `serPALL` adalah modul SERP lama; `TulisPALL` ruang artikel/gambar; `UnikPALL` pemeriksaan kemiripan.
+
+## Ruang artikel
+- PALL Suite memiliki modul `serPALL`, `TulisPALL`, `UnikPALL`; `article-core.js` berisi fungsi murni, `article-workspace.js` mengelola UI dan antrean.
+- IndexedDB menyimpan proyek, riwayat SERP terbit, dan blob gambar; localStorage menyimpan profil provider serta template prompt. Backup proyek tidak menyertakan key provider.
+- Key profil hanya disimpan di `article_ai_profile` pada localStorage dan dikirim hanya ke base URL profil. AI dan gambar langsung dipanggil dari browser; CORS wajib disediakan provider.
+- UnikPALL menghitung n-gram lokal; SERP frasa memakai `checkKeywordWithFallback` lama. API checker eksternal nonaktif hingga dokumentasi resmi tersedia.
+- `api/plagiarism.js` adalah relay JSON generik HTTPS dengan allowlist env; provider menentukan nama field. Relay tidak menafsirkan skema respons vendor.
+- Terbit & SERP menyimpan daftar publikasi dan snapshot SERP dalam record IndexedDB yang sama; preview meminta `api/fetch-page.js` hanya setelah klik. Preview memakai `PUBLICATION_PREVIEW_HOSTS`, terpisah dari allowlist referensi. Refresh keyword membaca konfigurasi provider/key lama dan berjalan untuk satu record terpilih.
+
 ## Metadata peringkat
 - Hasil menyimpan `foundOnPage` dan `meta` (`scanned`, `pageSizes`, `retries`, `confirmed`, `endedEarly`); data lama tetap opsional.
 - `canonicalUrl(link)` menormalkan URL untuk deduplikasi, bukan domain.

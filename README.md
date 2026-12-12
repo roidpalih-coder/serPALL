@@ -1,8 +1,18 @@
 <div align="center">
 
-# serPALL
+# PALL Suite
+
+PALL Suite adalah nama induk. `serPALL` tetap menjadi modul SERP; `TulisPALL` untuk artikel/gambar; `UnikPALL` untuk pemeriksaan plagiarisme.
+
+> Fitur TulisPALL memuat template resmi dari `prompts/` dan memerlukan provider API yang dapat diakses browser. Uji CORS, batas provider, serta aturan keluaran sebelum produksi.
 
 **Pantau peringkat Google per keyword.**
+
+**TulisPALL (prototipe bertahap):** impor CSV/manual, profil AI browser-first, template prompt yang dapat ditempel, pemeriksaan HTML dasar, konversi/generate WebP lokal. **UnikPALL** menyediakan n-gram lokal dan pencarian frasa via SERP. URL terbit dapat dipantau manual memakai mesin serPALL. Adapter checker generik aktif hanya jika pemetaan endpoint tersedia; format vendor belum diasumsikan.
+
+Backup TulisPALL tersedia sebagai JSON (tanpa key API), hasil artikel dapat diekspor CSV/HTML. Gambar disimpan lokal di IndexedDB; ZIP memakai JSZip dari CDN saat diminta.
+
+Terbit & SERP menyimpan judul, URL, keyword, jumlah kata, teks pratinjau, serta hasil SERP terakhir secara lokal. Refresh SERP manual per artikel; tidak ada pemeriksaan otomatis.
 
 Dashboard SEO ringan untuk mengecek posisi domain, membandingkan riwayat, dan menemukan keyword yang perlu ditindaklanjuti.
 

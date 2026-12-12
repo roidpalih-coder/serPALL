@@ -72,3 +72,11 @@
 - [ ] Refresh manual membuat run baru dari keyword run aktif; auto-refresh tidak tersedia.
 - [ ] `node tests/provider-fallback.js` membuktikan fallback kuota memakai fetch tiruan tanpa menghabiskan kredit.
 - [ ] Sumber provider tampil di kolom tersendiri; ekspor CSV lama tetap tujuh kolom.
+# Status perluasan Artikel
+- [x] PALL Suite dengan modul serPALL, TulisPALL, UnikPALL; impor CSV/manual, profil AI browser-first, IndexedDB, validasi dasar, endpoint fetch referensi terbatas, konversi WebP canvas, kemiripan n-gram lokal.
+- [ ] Proxy AI publik dengan allowlist dan browser E2E 375px/WebP/EXIF.
+- [x] Konversi WebP, opsi ZIP via JSZip CDN, generate gambar browser, IndexedDB dan slot artikel tersedia.
+- [ ] Checker plagiarisme provider belum tervalidasi; dokumentasi resmi diperlukan untuk memastikan pemetaan payload/respons.
+- [x] Terbit & SERP menyimpan data publikasi manual, teks pratinjau, cached SERP; refresh satu artikel hanya atas permintaan, CSV/backup mencakup data publikasi.
+- [x] Simpan URL terbit secara manual, cek URL kanonis per keyword memakai mesin/fallback serPALL, riwayat cek dan ekspor CSV.
+- Template prompt resmi disalin ke `prompts/` dan dimuat otomatis; validasi output memeriksa HTML/kriteria yang dapat diuji deterministik.

@@ -1,5 +1,14 @@
 # Spesifikasi Fungsional: serPALL
 
+## Penamaan produk
+- PALL Suite adalah nama induk; modul: `serPALL`, `TulisPALL`, `UnikPALL`. Modul baru ditambahkan melalui navigasi workspace, bukan mengganti nama lama.
+
+## TulisPALL dan UnikPALL (tahap implementasi)
+- Navigasi ruang kerja terpisah; data artikel disimpan lokal di IndexedDB, profil AI di localStorage.
+- CSV bertajuk bagian dan input manual diterima lewat `article-core.js`; Tier 2 dilewati, kemungkinan kredensial baris diabaikan.
+- Validator, konversi/generate WebP, fetch-page terbatas, n-gram lokal, pencarian frasa SERP, serta adapter checker generik tersedia. URL terbit diperiksa manual melalui mesin serPALL dengan kecocokan URL kanonis dan ekspor CSV. Checker eksternal perlu endpoint dan pemetaan dari dokumentasi vendor.
+- Terbit & SERP menyimpan data publikasi manual (judul, URL, keyword, jumlah kata, teks artikel/pratinjau), hasil SERP terakhir, serta ekspor CSV. SERP hanya diperbarui per artikel atas permintaan; tidak ada pengecekan otomatis.
+
 ## 1. Pengguna dan tujuan
 Praktisi SEO atau pemilik website di Indonesia yang memantau banyak keyword secara rutin. Dalam satu layar, pengguna harus tahu: kondisi peringkat keseluruhan, keyword yang naik atau turun, dan keyword yang perlu ditindaklanjuti.
 
